@@ -1,0 +1,58 @@
+package com.weatherplan.app.di
+
+import com.weatherplan.app.data.geolocation.api.ForecastApi
+import com.weatherplan.app.data.geolocation.api.GeoLocationApi
+import kotlinx.serialization.json.Json
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.logging.HttpLoggingInterceptor
+import retrofit2.Retrofit
+import retrofit2.converter.kotlinx.serialization.asConverterFactory
+import retrofit2.create
+import java.util.concurrent.TimeUnit
+
+class AppContainer {
+
+    private val json = Json {
+        ignoreUnknownKeys = true // Ignore extra fields
+        isLenient = false
+    }
+
+    private val loggingInterceptor: HttpLoggingInterceptor = HttpLoggingInterceptor().apply {
+        level = HttpLoggingInterceptor.Level.BASIC
+    }
+
+    private val okHttpClient: OkHttpClient = OkHttpClient.Builder()
+        .addInterceptor(loggingInterceptor)
+        .connectTimeout(15, TimeUnit.SECONDS)
+        .readTimeout(15, TimeUnit.SECONDS)
+        .build()
+
+    private val contentType = "application/json".toMediaType()
+
+    private companion object {
+        const val GEOLOCATION_BASE_URL = "https://geocoding-api.open-meteo.com/"
+        const val FORECAST_BASE_URL = "https://api.open-meteo.com/"
+    }
+
+    private val geoLocationRetrofit: Retrofit = Retrofit.Builder()
+        .baseUrl(GEOLOCATION_BASE_URL)
+        .client(okHttpClient)
+        .addConverterFactory(json.asConverterFactory(contentType))
+        .build()
+
+    private val forecastRetrofit : Retrofit = Retrofit.Builder()
+        .baseUrl(FORECAST_BASE_URL)
+        .client(okHttpClient)
+        .addConverterFactory(json.asConverterFactory(contentType))
+        .build()
+
+    val geoLocationApi: GeoLocationApi by lazy{
+       geoLocationRetrofit.create(GeoLocationApi::class.java)
+    }
+
+    val forecastApi: ForecastApi by lazy {
+        forecastRetrofit.create(ForecastApi::class.java)
+    }
+
+}
