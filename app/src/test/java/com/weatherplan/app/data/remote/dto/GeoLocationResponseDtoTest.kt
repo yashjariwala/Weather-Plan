@@ -1,4 +1,4 @@
-package com.weatherplan.app.data.geolocation.dto
+package com.weatherplan.app.data.remote.dto
 
 import org.junit.Assert.assertNull
 import kotlinx.serialization.json.Json

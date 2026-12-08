@@ -1,4 +1,4 @@
-package com.weatherplan.app.data.repository
+package com.weatherplan.app.domain.repository
 
 import com.weatherplan.app.domain.model.CityLocation
 import com.weatherplan.app.domain.model.WeatherData

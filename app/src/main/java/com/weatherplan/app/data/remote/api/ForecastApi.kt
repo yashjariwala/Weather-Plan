@@ -1,6 +1,6 @@
-package com.weatherplan.app.data.geolocation.api
+package com.weatherplan.app.data.remote.api
 
-import com.weatherplan.app.data.geolocation.dto.ForecastResponseDto
+import com.weatherplan.app.data.remote.dto.ForecastResponseDto
 import retrofit2.http.GET
 import retrofit2.http.Query
 

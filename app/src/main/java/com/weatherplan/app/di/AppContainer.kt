@@ -1,7 +1,7 @@
 package com.weatherplan.app.di
 
-import com.weatherplan.app.data.geolocation.api.ForecastApi
-import com.weatherplan.app.data.geolocation.api.GeoLocationApi
+import com.weatherplan.app.data.remote.api.ForecastApi
+import com.weatherplan.app.data.remote.api.GeoLocationApi
 import kotlinx.serialization.json.Json
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient

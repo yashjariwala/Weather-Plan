@@ -1,7 +1,7 @@
 package com.weatherplan.app.data.mapper
 
-import com.weatherplan.app.data.geolocation.dto.CityResultDto
-import com.weatherplan.app.data.geolocation.dto.GeoLocationResponseDto
+import com.weatherplan.app.data.remote.dto.CityResultDto
+import com.weatherplan.app.data.remote.dto.GeoLocationResponseDto
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue

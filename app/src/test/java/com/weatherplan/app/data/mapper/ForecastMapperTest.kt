@@ -1,12 +1,12 @@
 package com.weatherplan.app.data.mapper
 
-import com.weatherplan.app.data.geolocation.dto.ForecastResponseDto
+import com.weatherplan.app.data.remote.dto.ForecastResponseDto
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-class ForcastMapperTest {
+class ForecastMapperTest {
 
     private val json = Json {
         ignoreUnknownKeys = true // Ignore extra fields

@@ -1,6 +1,6 @@
 package com.weatherplan.app.data.mapper
 
-import com.weatherplan.app.data.geolocation.dto.CityResultDto
+import com.weatherplan.app.data.remote.dto.CityResultDto
 import com.weatherplan.app.domain.model.CityLocation
 
 fun CityResultDto.toDomain(): CityLocation?{

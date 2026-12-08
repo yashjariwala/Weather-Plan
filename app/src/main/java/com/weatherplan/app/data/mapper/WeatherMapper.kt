@@ -1,7 +1,7 @@
 package com.weatherplan.app.data.mapper
 
-import com.weatherplan.app.data.geolocation.dto.DailyForecastDto
-import com.weatherplan.app.data.geolocation.dto.ForecastResponseDto
+import com.weatherplan.app.data.remote.dto.DailyForecastDto
+import com.weatherplan.app.data.remote.dto.ForecastResponseDto
 import com.weatherplan.app.domain.model.WeatherData
 
 fun ForecastResponseDto.toDailyWeatherList(): List<WeatherData> {
