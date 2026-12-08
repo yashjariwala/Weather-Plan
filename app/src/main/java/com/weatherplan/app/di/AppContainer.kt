@@ -2,6 +2,8 @@ package com.weatherplan.app.di
 
 import com.weatherplan.app.data.remote.api.ForecastApi
 import com.weatherplan.app.data.remote.api.GeoLocationApi
+import com.weatherplan.app.data.repository.WeatherRepositoryImpl
+import com.weatherplan.app.domain.repository.WeatherRepository
 import kotlinx.serialization.json.Json
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -47,12 +49,16 @@ class AppContainer {
         .addConverterFactory(json.asConverterFactory(contentType))
         .build()
 
-    val geoLocationApi: GeoLocationApi by lazy{
+    private val geoLocationApi: GeoLocationApi by lazy{
        geoLocationRetrofit.create(GeoLocationApi::class.java)
     }
 
-    val forecastApi: ForecastApi by lazy {
+    private val forecastApi: ForecastApi by lazy {
         forecastRetrofit.create(ForecastApi::class.java)
+    }
+
+    val weatherRepository: WeatherRepository by lazy {
+        WeatherRepositoryImpl(geoLocationApi, forecastApi)
     }
 
 }
