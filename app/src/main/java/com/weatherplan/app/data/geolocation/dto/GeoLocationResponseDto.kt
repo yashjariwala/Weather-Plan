@@ -8,10 +8,10 @@ data class GeoLocationResponseDto(val results: List<CityResultDto>? = null)
 
 @Serializable
 data class CityResultDto(
-    val id: Long,
-    val name: String,
-    val latitude: Double,
-    val longitude: Double,
+    val id: Long? = null,
+    val name: String? = null,
+    val latitude: Double? = null,
+    val longitude: Double? = null,
     val elevation: Double ? = null,
     val country: String ? = null,
     @SerialName("country_code")

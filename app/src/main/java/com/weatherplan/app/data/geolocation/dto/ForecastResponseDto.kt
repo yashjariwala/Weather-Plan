@@ -1,6 +1,5 @@
 package com.weatherplan.app.data.geolocation.dto
 
-import android.app.appsearch.SearchResults
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 

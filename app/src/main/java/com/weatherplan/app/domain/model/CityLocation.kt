@@ -4,7 +4,7 @@ data class CityLocation(
     val id : Long,
     val name: String,
     val state: String ?= null,
-    val country: String = "",
+    val country: String ?= null,
     val countryCode: String ?= null,
     val latitude: Double,
     val longitude: Double,

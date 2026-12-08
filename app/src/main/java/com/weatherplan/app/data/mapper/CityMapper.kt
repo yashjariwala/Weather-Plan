@@ -3,19 +3,21 @@ package com.weatherplan.app.data.mapper
 import com.weatherplan.app.data.geolocation.dto.CityResultDto
 import com.weatherplan.app.domain.model.CityLocation
 
-fun CityResultDto.toDomain(): CityLocation{
+fun CityResultDto.toDomain(): CityLocation?{
+
+    if (id == null || name.isNullOrBlank() || latitude == null || longitude == null) return null
+
     return CityLocation(
-        id = id ?: 0L,
-        name = name.orEmpty(),
+        id = id,
+        name = name,
         state = admin1,
-        country = country.orEmpty(),
+        country = country,
         countryCode = countryCode,
-        latitude = latitude ?: 0.0,
-        longitude =  longitude ?: 0.0,
+        latitude = latitude,
+        longitude =  longitude,
         elevation = elevation
     )
 }
 
-fun List<CityResultDto>?.toDomainLocations():List<CityLocation>{
-    return this?.map { it.toDomain() }.orEmpty()
-}
+fun List<CityResultDto>?.toDomainLocations(): List<CityLocation> =
+     this.orEmpty().mapNotNull { it.toDomain() }
