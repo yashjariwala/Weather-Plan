@@ -1,5 +1,6 @@
 package com.weatherplan.app.ui.plan
 
+import androidx.annotation.StringRes
 import com.weatherplan.app.domain.model.ActivityRanking
 import com.weatherplan.app.domain.model.CityLocation
 
@@ -8,5 +9,5 @@ sealed interface WeatherPlanUiState {
     data object Loading : WeatherPlanUiState
     data class CityResults(val cities: List<CityLocation>) : WeatherPlanUiState
     data class Rankings(val city: CityLocation, val rankings: List<ActivityRanking>) : WeatherPlanUiState
-    data class Error(val message: String) : WeatherPlanUiState
+    data class Error(@StringRes val messageRes: Int) : WeatherPlanUiState
 }

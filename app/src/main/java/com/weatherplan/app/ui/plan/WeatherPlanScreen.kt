@@ -82,7 +82,7 @@ fun WeatherPlanScreen(
             WeatherPlanUiState.Loading -> CircularProgressIndicator()
             is WeatherPlanUiState.CityResults -> CityList(state.cities, onCitySelected)
             is WeatherPlanUiState.Error -> Column {
-                Text(state.message)
+                Text(stringResource(state.messageRes))
                 Spacer(Modifier.height(8.dp))
                 Button(onClick = onRetry) { Text(stringResource(R.string.retry)) }
             }
@@ -175,7 +175,7 @@ private fun LoadingPreview() {
 private fun ErrorPreview() {
     WeatherPlanTheme {
         WeatherPlanScreen(
-            state = WeatherPlanUiState.Error("Couldn't search for cities. Check your connection."),
+            state = WeatherPlanUiState.Error(R.string.error_search_cities),
             onSearch = {},
             onQueryChanged = {},
             onCitySelected = {},

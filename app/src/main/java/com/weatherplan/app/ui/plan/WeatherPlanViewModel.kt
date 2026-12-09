@@ -2,6 +2,7 @@ package com.weatherplan.app.ui.plan
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.weatherplan.app.R
 import com.weatherplan.app.domain.model.CityLocation
 import com.weatherplan.app.domain.ranking.ActivityRanker
 import com.weatherplan.app.domain.repository.WeatherRepository
@@ -41,7 +42,7 @@ class WeatherPlanViewModel(private val repository: WeatherRepository) : ViewMode
         _uiState.value = WeatherPlanUiState.Loading
         repository.searchCities(query)
             .onSuccess { cities -> _uiState.value = WeatherPlanUiState.CityResults(cities)}
-            .onFailure { _uiState.value = WeatherPlanUiState.Error("Couldn't search for cities. Check your internet connection and try again.") }
+            .onFailure { _uiState.value = WeatherPlanUiState.Error(R.string.error_search_cities) }
     }
 
     fun onSearch(query: String) {
@@ -64,7 +65,7 @@ class WeatherPlanViewModel(private val repository: WeatherRepository) : ViewMode
                 }
                 .onFailure {
                     _uiState.value =
-                        WeatherPlanUiState.Error("Could not get forecast for this city can you check internet connection and try again?")
+                        WeatherPlanUiState.Error(R.string.error_load_forecast)
                 }
         }
     }

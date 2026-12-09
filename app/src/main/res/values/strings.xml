@@ -20,4 +20,7 @@
     <string name="activity_surfing">Surfing</string>
     <string name="activity_outdoor_sightseeing">Outdoor sightseeing</string>
     <string name="activity_indoor_sightseeing">Indoor sightseeing</string>
+
+    <string name="error_search_cities">Couldn\'t search for cities. Check your connection and try again.</string>
+    <string name="error_load_forecast">Couldn\'t load the forecast. Check your connection and try again.</string>
 </resources>

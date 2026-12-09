@@ -1,5 +1,6 @@
 package com.weatherplan.app.ui.plan
 
+import com.weatherplan.app.R
 import com.weatherplan.app.domain.model.Activity
 import com.weatherplan.app.domain.model.CityLocation
 import com.weatherplan.app.domain.model.WeatherData
@@ -63,7 +64,7 @@ class WeatherPlanViewModelTest {
     fun `failed search shows error`() {
         repository.citiesResult = Result.failure(IOException("offline"))
         viewModel.onSearch("Mumbai")
-        assertTrue(viewModel.uiState.value is WeatherPlanUiState.Error)
+        assertEquals(WeatherPlanUiState.Error(R.string.error_search_cities), viewModel.uiState.value)
     }
 
     @Test
@@ -89,7 +90,7 @@ class WeatherPlanViewModelTest {
     fun `forecast failure shows error`() {
         repository.forecastResult = Result.failure(IOException("offline"))
         viewModel.onCitySelected(mumbai)
-        assertTrue(viewModel.uiState.value is WeatherPlanUiState.Error)
+        assertEquals(WeatherPlanUiState.Error(R.string.error_load_forecast), viewModel.uiState.value)
     }
 
     @Test

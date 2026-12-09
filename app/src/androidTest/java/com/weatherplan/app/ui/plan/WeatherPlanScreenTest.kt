@@ -3,6 +3,8 @@ package com.weatherplan.app.ui.plan
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.test.platform.app.InstrumentationRegistry
+import com.weatherplan.app.R
 import com.weatherplan.app.domain.model.CityLocation
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -21,13 +23,14 @@ class WeatherPlanScreenTest {
         var retried = false
         composeRule.setContent {
             WeatherPlanScreen(
-                state = WeatherPlanUiState.Error("No internet"),
+                state = WeatherPlanUiState.Error(R.string.error_search_cities),
                 onSearch = {}, onQueryChanged = {}, onCitySelected = {},
                 onRetry = { retried = true }
             )
         }
 
-        composeRule.onNodeWithText("No internet").assertExists()
+        val message = InstrumentationRegistry.getInstrumentation().targetContext.getString(R.string.error_search_cities)
+        composeRule.onNodeWithText(message).assertExists()
         composeRule.onNodeWithText("Retry").performClick()
 
         assertTrue(retried)
