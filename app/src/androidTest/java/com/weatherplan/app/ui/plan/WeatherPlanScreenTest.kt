@@ -30,13 +30,13 @@ class WeatherPlanScreenTest {
         var retried = false
         composeRule.setContent {
             WeatherPlanScreen(
-                state = WeatherPlanUiState.Error(R.string.error_search_cities),
+                state = WeatherPlanUiState.Error(R.string.error_no_connection),
                 onSearch = {}, onQueryChanged = {}, onCitySelected = {},
                 onRetry = { retried = true }
             )
         }
 
-        val message = InstrumentationRegistry.getInstrumentation().targetContext.getString(R.string.error_search_cities)
+        val message = InstrumentationRegistry.getInstrumentation().targetContext.getString(R.string.error_no_connection)
         composeRule.onNodeWithText(message).assertExists()
         composeRule.onNodeWithText("Retry").performClick()
 

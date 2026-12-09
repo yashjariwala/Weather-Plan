@@ -182,7 +182,7 @@ private fun LoadingPreview() {
 private fun ErrorPreview() {
     WeatherPlanTheme {
         WeatherPlanScreen(
-            state = WeatherPlanUiState.Error(R.string.error_search_cities),
+            state = WeatherPlanUiState.Error(R.string.error_no_connection),
             onSearch = {},
             onQueryChanged = {},
             onCitySelected = {},

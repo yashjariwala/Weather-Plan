@@ -6,8 +6,12 @@ import com.weatherplan.app.data.mapper.toDomainLocations
 import com.weatherplan.app.data.remote.api.ForecastApi
 import com.weatherplan.app.data.remote.api.GeoLocationApi
 import com.weatherplan.app.domain.model.CityLocation
+import com.weatherplan.app.domain.model.DataError
 import com.weatherplan.app.domain.model.WeatherData
 import com.weatherplan.app.domain.repository.WeatherRepository
+import kotlinx.serialization.SerializationException
+import retrofit2.HttpException
+import java.io.IOException
 import kotlin.coroutines.cancellation.CancellationException
 
 class WeatherRepositoryImpl(
@@ -23,7 +27,7 @@ class WeatherRepositoryImpl(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Result.failure(e)
+            Result.failure(e.toDataError())
         }
     }
 
@@ -45,9 +49,14 @@ class WeatherRepositoryImpl(
         } catch (e: Exception) {
             // Offline or API down: fall back to the last saved forecast for this place.
             val cached = forecastCache.load(latitude, longitude)
-            if (cached != null) Result.success(cached.toDailyWeatherList()) else Result.failure(e)
+            if (cached != null) Result.success(cached.toDailyWeatherList()) else Result.failure(e.toDataError())
         }
 
     }
 
+    private fun Exception.toDataError(): DataError = when (this) {
+        is IOException -> DataError.NoConnection(this)          // offline, DNS, timeout
+        is HttpException, is SerializationException -> DataError.Server(this) // bad status or body
+        else -> DataError.Unknown(this)
+    }
 }

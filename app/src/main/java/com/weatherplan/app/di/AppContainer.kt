@@ -1,5 +1,6 @@
 package com.weatherplan.app.di
 
+import com.weatherplan.app.BuildConfig
 import com.weatherplan.app.data.local.ForecastCache
 import com.weatherplan.app.data.remote.api.ForecastApi
 import com.weatherplan.app.data.remote.api.GeoLocationApi
@@ -26,7 +27,7 @@ class AppContainer(cacheDir: File) {
     }
 
     private val okHttpClient: OkHttpClient = OkHttpClient.Builder()
-        .addInterceptor(loggingInterceptor)
+        .apply { if (BuildConfig.DEBUG) addInterceptor(loggingInterceptor) } // never log traffic in release
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(15, TimeUnit.SECONDS)
         .build()

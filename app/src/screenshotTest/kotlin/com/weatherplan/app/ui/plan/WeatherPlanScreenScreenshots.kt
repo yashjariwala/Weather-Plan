@@ -22,7 +22,7 @@ fun IdleScreenshot() = Screen(WeatherPlanUiState.Idle)
 @PreviewTest
 @Preview(showBackground = true)
 @Composable
-fun ErrorScreenshot() = Screen(WeatherPlanUiState.Error(R.string.error_search_cities))
+fun ErrorScreenshot() = Screen(WeatherPlanUiState.Error(R.string.error_no_connection))
 
 @PreviewTest
 @Preview(showBackground = true)

@@ -7,6 +7,7 @@ import com.weatherplan.app.data.remote.dto.CityResultDto
 import com.weatherplan.app.data.remote.dto.DailyForecastDto
 import com.weatherplan.app.data.remote.dto.ForecastResponseDto
 import com.weatherplan.app.data.remote.dto.GeoLocationResponseDto
+import com.weatherplan.app.domain.model.DataError
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
@@ -81,7 +82,7 @@ class WeatherRepositoryImplTest {
         geoApi.error = java.io.IOException("No internet")
         val result = repository.searchCities("Mumbai")
         assertTrue(result.isFailure)
-        assertTrue(result.exceptionOrNull() is java.io.IOException)
+        assertTrue(result.exceptionOrNull() is DataError.NoConnection)
     }
 
     @Test
@@ -122,6 +123,20 @@ class WeatherRepositoryImplTest {
     fun `offline forecast with nothing saved is a failure`() = runTest {
         forecastApi.error = java.io.IOException("No internet")
         val result = repository.getDailyForecast(46.02, 7.75)
-        assertTrue(result.exceptionOrNull() is java.io.IOException)
+        assertTrue(result.exceptionOrNull() is DataError.NoConnection)
+    }
+
+    @Test
+    fun `malformed response is reported as a server error`() = runTest {
+        geoApi.error = kotlinx.serialization.SerializationException("bad json")
+        val result = repository.searchCities("Mumbai")
+        assertTrue(result.exceptionOrNull() is DataError.Server)
+    }
+
+    @Test
+    fun `unexpected exception is reported as unknown error`() = runTest {
+        geoApi.error = IllegalStateException("boom")
+        val result = repository.searchCities("Mumbai")
+        assertTrue(result.exceptionOrNull() is DataError.Unknown)
     }
 }

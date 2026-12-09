@@ -18,6 +18,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import com.weatherplan.app.domain.model.DataError
 import java.io.IOException
 
 private class FakeWeatherRepository : WeatherRepository {
@@ -64,9 +65,9 @@ class WeatherPlanViewModelTest {
 
     @Test
     fun `failed search shows error`() {
-        repository.citiesResult = Result.failure(IOException("offline"))
+        repository.citiesResult = Result.failure(DataError.NoConnection(IOException("offline")))
         viewModel.onSearch("Mumbai")
-        assertEquals(WeatherPlanUiState.Error(R.string.error_search_cities), viewModel.uiState.value)
+        assertEquals(WeatherPlanUiState.Error(R.string.error_no_connection), viewModel.uiState.value)
     }
 
     @Test
@@ -91,9 +92,9 @@ class WeatherPlanViewModelTest {
 
     @Test
     fun `forecast failure shows error`() {
-        repository.forecastResult = Result.failure(IOException("offline"))
+        repository.forecastResult = Result.failure(DataError.NoConnection(IOException("offline")))
         viewModel.onCitySelected(mumbai)
-        assertEquals(WeatherPlanUiState.Error(R.string.error_load_forecast), viewModel.uiState.value)
+        assertEquals(WeatherPlanUiState.Error(R.string.error_no_connection), viewModel.uiState.value)
     }
 
     @Test
@@ -115,7 +116,7 @@ class WeatherPlanViewModelTest {
 
     @Test
     fun `retry after forecast failure loads rankings`() {
-        repository.forecastResult = Result.failure(IOException())
+        repository.forecastResult = Result.failure(DataError.NoConnection(IOException()))
         viewModel.onCitySelected(mumbai)
         repository.forecastResult = Result.success(emptyList())
         viewModel.onRetry()
@@ -142,5 +143,19 @@ class WeatherPlanViewModelTest {
     fun `refresh does nothing when no rankings are shown`() {
         viewModel.onRefresh()
         assertEquals(WeatherPlanUiState.Idle, viewModel.uiState.value)
+    }
+
+    @Test
+    fun `server failure shows service unavailable message`() {
+        repository.forecastResult = Result.failure(DataError.Server(RuntimeException("HTTP 503")))
+        viewModel.onCitySelected(mumbai)
+        assertEquals(WeatherPlanUiState.Error(R.string.error_server), viewModel.uiState.value)
+    }
+
+    @Test
+    fun `unexpected failure shows generic message`() {
+        repository.forecastResult = Result.failure(DataError.Unknown(RuntimeException("boom")))
+        viewModel.onCitySelected(mumbai)
+        assertEquals(WeatherPlanUiState.Error(R.string.error_generic), viewModel.uiState.value)
     }
 }

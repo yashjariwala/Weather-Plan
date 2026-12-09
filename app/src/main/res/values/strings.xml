@@ -21,6 +21,8 @@
     <string name="activity_outdoor_sightseeing">Outdoor sightseeing</string>
     <string name="activity_indoor_sightseeing">Indoor sightseeing</string>
 
-    <string name="error_search_cities">Couldn\'t search for cities. Check your connection and try again.</string>
-    <string name="error_load_forecast">Couldn\'t load the forecast. Check your connection and try again.</string>
+    <!-- Errors -->
+    <string name="error_no_connection">No internet connection. Check your connection and try again.</string>
+    <string name="error_server">The weather service isn\'t responding right now. Please try again shortly.</string>
+    <string name="error_generic">Something went wrong. Please try again.</string>
 </resources>
