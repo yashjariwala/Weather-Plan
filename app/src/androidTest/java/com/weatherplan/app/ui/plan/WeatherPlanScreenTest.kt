@@ -134,8 +134,8 @@ class WeatherPlanScreenTest {
                 onCitySelected = { selected = it }
             )
         }
-        composeRule.onNodeWithText("Biarritz").performClick()
-        assertEquals("Biarritz", selected?.name)
+        composeRule.onNodeWithText("Chennai").performClick()
+        assertEquals(1264527L, selected?.id)   // same id as the search result, so recents dedupe
     }
 
     @Test

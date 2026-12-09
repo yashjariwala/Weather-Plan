@@ -6,6 +6,13 @@ import android.text.format.DateUtils
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.runtime.key
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.tween
@@ -54,6 +61,7 @@ import androidx.compose.material.icons.rounded.Dehaze
 import androidx.compose.material.icons.rounded.DownhillSkiing
 import androidx.compose.material.icons.rounded.FilterDrama
 import androidx.compose.material.icons.rounded.Grain
+import androidx.compose.material.icons.rounded.LocationCity
 import androidx.compose.material.icons.rounded.LocationOff
 import androidx.compose.material.icons.rounded.NearMe
 import androidx.compose.material.icons.rounded.Place
@@ -134,7 +142,13 @@ fun WeatherPlanScreen(
     AnimatedContent(
         targetState = state,
         contentKey = { it is WeatherPlanUiState.Rankings },
-        transitionSpec = { fadeIn(tween(300)) togetherWith fadeOut(tween(200)) },
+        transitionSpec = {
+            // Results rise in from slightly below; going back, they sink away. Short and eased, not bouncy.
+            val forward = targetState is WeatherPlanUiState.Rankings
+            val motion = tween<IntOffset>(320, easing = FastOutSlowInEasing)
+            (fadeIn(tween(280, delayMillis = 60)) + slideInVertically(motion) { if (forward) it / 12 else -it / 24 }) togetherWith
+                (fadeOut(tween(160)) + slideOutVertically(motion) { if (forward) -it / 24 else it / 12 })
+        },
         modifier = modifier.fillMaxSize(),
         label = "screen"
     ) { current ->
@@ -229,24 +243,35 @@ private fun SearchContent(
 @Composable
 private fun HomeSuggestions(home: HomeState, onCitySelected: (CityLocation) -> Unit, onNearbyAction: () -> Unit) {
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
-        NearbyRow(home.nearby, onCitySelected, onNearbyAction)
+        AppearIn(0) { NearbyRow(home.nearby, onCitySelected, onNearbyAction) }
         if (home.places.isNotEmpty()) {
             SectionTitle(R.string.your_places)
             home.places.forEachIndexed { index, place ->
-                if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                PlaceRow(place, isBest = index == 0 && place.best != null) { onCitySelected(place.city) }
+                key(place.city.id) {
+                    AppearIn(index + 1) {
+                        Column {
+                            if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                            PlaceRow(place, isBest = index == 0 && place.best != null) { onCitySelected(place.city) }
+                        }
+                    }
+                }
             }
         } else {
             SectionTitle(R.string.ideas_title)
-            TravelIdeas.forEachIndexed { index, idea ->
+            SuggestedCities.forEachIndexed { index, city ->
+                AppearIn(index + 1) {
+                Column {
                 if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 ListRow(
-                    icon = idea.activity.icon(),
-                    title = idea.city.name,
-                    subtitle = stringResource(R.string.place_summary, idea.city.country.orEmpty(), stringResource(idea.activity.labelRes())),
-                    onClick = { onCitySelected(idea.city) }
+                    icon = Icons.Rounded.LocationCity,
+                    iconTint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    title = city.name,
+                    subtitle = city.region(),
+                    onClick = { onCitySelected(city) }
                 ) {
                     Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                }
                 }
             }
         }
@@ -292,9 +317,23 @@ private fun ListRow(
     }
 }
 
-/** "Use current location" under the search field; once located, the best activity where the user is. */
+/** Cross-fades and resizes between the location states, e.g. "Finding your location…" → the weather card. */
 @Composable
 private fun NearbyRow(nearby: NearbyState, onCitySelected: (CityLocation) -> Unit, onAction: () -> Unit) {
+    AnimatedContent(
+        targetState = nearby,
+        contentKey = { it::class },
+        transitionSpec = {
+            fadeIn(tween(250, delayMillis = 90)) togetherWith fadeOut(tween(90)) using
+                SizeTransform { _, _ -> tween(300, easing = FastOutSlowInEasing) }
+        },
+        label = "nearby"
+    ) { NearbyRowContent(it, onCitySelected, onAction) }
+}
+
+/** "Use current location" under the search field; once located, the best activity where the user is. */
+@Composable
+private fun NearbyRowContent(nearby: NearbyState, onCitySelected: (CityLocation) -> Unit, onAction: () -> Unit) {
     val accent = MaterialTheme.colorScheme.secondary
     when (nearby) {
         is NearbyState.Ready -> NearbyCard(nearby) { onCitySelected(nearby.city) }
@@ -378,14 +417,16 @@ private fun NearbyCard(ready: NearbyState.Ready, onClick: () -> Unit) {
             }
             HorizontalDivider(color = LocalContentColor.current.copy(alpha = 0.12f), modifier = Modifier.padding(vertical = 16.dp))
             Text(stringResource(R.string.best_this_week), style = MaterialTheme.typography.labelMedium, color = muted)
-            TitleWithScore {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(ready.best.activity.icon(), null, modifier = Modifier.size(20.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text(stringResource(ready.best.activity.labelRes()), style = MaterialTheme.typography.titleMedium)
-                }
-                ScoreText(ready.best.score, accent)
-            }
+            TitleWithScore(
+                title = {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(ready.best.activity.icon(), null, modifier = Modifier.size(20.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(stringResource(ready.best.activity.labelRes()), style = MaterialTheme.typography.titleMedium)
+                    }
+                },
+                score = { ScoreText(ready.best.score, accent) }
+            )
             Text(rankingSubtitle(ready.best), style = MaterialTheme.typography.bodyMedium, color = muted)
         }
     }
@@ -417,7 +458,7 @@ private fun placeSummary(best: ActivityRanking): String {
 private fun ScoreText(score: Int, color: Color) {
     val description = stringResource(R.string.score_description, score)
     Text(
-        stringResource(R.string.score_out_of, score),
+        stringResource(R.string.score_out_of, animatedScore(score)),
         style = MaterialTheme.typography.titleMedium,
         color = color,
         modifier = Modifier.semantics { contentDescription = description }
@@ -563,18 +604,22 @@ private fun BestPickCard(ranking: ActivityRanking, bestDay: WeatherData?) {
         Column(Modifier.padding(20.dp)) {
             val muted = LocalContentColor.current.copy(alpha = 0.7f)
             Text(stringResource(R.string.best_pick), style = MaterialTheme.typography.labelLarge, color = accent)
-            TitleWithScore {
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
-                    Icon(ranking.activity.icon(), null, modifier = Modifier.size(22.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text(stringResource(ranking.activity.labelRes()), style = MaterialTheme.typography.headlineSmall)
+            TitleWithScore(
+                title = {
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
+                        Icon(ranking.activity.icon(), null, modifier = Modifier.size(22.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(stringResource(ranking.activity.labelRes()), style = MaterialTheme.typography.headlineSmall)
+                    }
+                },
+                score = {
+                    val description = stringResource(R.string.score_description, ranking.score)
+                    Column(horizontalAlignment = Alignment.End, modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = description }) {
+                        Text(stringResource(R.string.score_out_of, animatedScore(ranking.score)), style = MaterialTheme.typography.titleLarge, color = accent)
+                        Text(stringResource(R.string.suitability), style = MaterialTheme.typography.labelSmall, color = muted)
+                    }
                 }
-                val description = stringResource(R.string.score_description, ranking.score)
-                Column(horizontalAlignment = Alignment.End, modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = description }) {
-                    Text(stringResource(R.string.score_out_of, ranking.score), style = MaterialTheme.typography.titleLarge, color = accent)
-                    Text(stringResource(R.string.suitability), style = MaterialTheme.typography.labelSmall, color = muted)
-                }
-            }
+            )
             Text(rankingSubtitle(ranking), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(top = 12.dp))
             bestDay?.let { reasonsText(ranking.activity, it) }?.let {
                 Text(it, style = MaterialTheme.typography.bodyMedium, color = muted, modifier = Modifier.padding(top = 2.dp))
@@ -601,17 +646,24 @@ private fun BestPickCard(ranking: ActivityRanking, bestDay: WeatherData?) {
 }
 
 /**
- * An activity title with its score on the right. When both don't fit (small phone, large
- * system font) the score moves onto the next line instead of breaking the title mid-word.
+ * An activity title with its score on the right; a long title wraps between words
+ * ("Outdoor / sightseeing"). Only with a very large system font, where a single word could
+ * no longer fit beside the score, does the score move below the title.
  */
 @Composable
-private fun TitleWithScore(content: @Composable () -> Unit) {
-    FlowRow(
-        horizontalArrangement = Arrangement.SpaceBetween,
-        itemVerticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.fillMaxWidth()
-    ) { content() }
+private fun TitleWithScore(title: @Composable () -> Unit, score: @Composable () -> Unit) {
+    if (LocalDensity.current.fontScale >= LARGE_FONT_SCALE) {
+        Column { title(); score() }
+    } else {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+            Box(Modifier.weight(1f)) { title() }
+            Spacer(Modifier.width(12.dp))
+            score()
+        }
+    }
 }
+
+private const val LARGE_FONT_SCALE = 1.3f
 
 /** "Best day: Fri, Dec 11", or why there isn't one: poor conditions vs missing data. */
 @Composable
@@ -739,13 +791,22 @@ private fun ActivityRow(ranking: ActivityRanking, position: Int, showDivider: Bo
                 )
             }
             Text(
-                stringResource(R.string.score_out_of, ranking.score),
+                stringResource(R.string.score_out_of, animatedScore(ranking.score)),
                 style = MaterialTheme.typography.titleMedium,
                 color = if (unavailable) muted else MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.semantics { contentDescription = description }
             )
         }
     }
+}
+
+/** Counts a score up from 0 the first time it's shown, then eases between later values. Final value in previews. */
+@Composable
+private fun animatedScore(target: Int): Int {
+    val inPreview = LocalInspectionMode.current
+    val value = remember { Animatable(if (inPreview) target.toFloat() else 0f) }
+    LaunchedEffect(target) { value.animateTo(target.toFloat(), tween(700, easing = FastOutSlowInEasing)) }
+    return value.value.roundToInt()
 }
 
 /** Fades and slides a list row in, one after another. Shown immediately in previews. */

@@ -19,7 +19,7 @@
     <string name="near_you_settings">Settings</string>
     <string name="near_you_unavailable">Couldn\'t find your location.</string>
     <string name="your_location">Your location</string>
-    <string name="ideas_title">Try a destination</string>
+    <string name="ideas_title">Try a city</string>
     <string name="no_cities_found">No cities found. Try another name.</string>
     <string name="retry">Retry</string>
 
