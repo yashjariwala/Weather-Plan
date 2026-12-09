@@ -1,5 +1,6 @@
 package com.weatherplan.app.data.mapper
 
+import com.weatherplan.app.data.remote.dto.AirQualityResponseDto
 import com.weatherplan.app.data.remote.dto.DailyForecastDto
 import com.weatherplan.app.data.remote.dto.ForecastResponseDto
 import com.weatherplan.app.data.remote.dto.MarineResponseDto
@@ -34,4 +35,18 @@ fun List<WeatherData>.withWaves(marine: MarineResponseDto?): List<WeatherData> {
         .zip(daily.waveHeightMax.orEmpty())
         .toMap()
     return map { day -> day.copy(waveHeightMax = wavesByDate[day.date]) }
+}
+
+/**
+ * Adds each day's worst (highest) US AQI. The API is hourly only, so hours are grouped
+ * by their date. Days the API doesn't cover keep `null`.
+ */
+fun List<WeatherData>.withAirQuality(airQuality: AirQualityResponseDto?): List<WeatherData> {
+    val hourly = airQuality?.hourly ?: return this
+    val worstByDate = hourly.time.orEmpty()
+        .zip(hourly.usAqi.orEmpty())
+        .mapNotNull { (time, aqi) -> aqi?.let { time.take(10) to it } }   // "2026-12-10T14:00" → "2026-12-10"
+        .groupBy({ it.first }, { it.second })
+        .mapValues { (_, values) -> values.max() }
+    return map { day -> day.copy(airQualityMax = worstByDate[day.date]) }
 }

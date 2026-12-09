@@ -13,7 +13,8 @@
     <string name="ranking_position">%1$d. %2$s</string>
     <string name="best_day">Best day: %1$s</string>
     <string name="offline_notice">Offline – showing your last saved forecast</string>
-    <string name="no_forecast_data">No forecast data</string>
+    <string name="offline_notice_saved">Offline – showing forecast saved %1$s</string>
+    <string name="no_good_day">No good day this week</string>
     <string name="score_out_of_100">%1$d/100</string>
 
     <!-- Activities -->

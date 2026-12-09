@@ -1,5 +1,6 @@
 package com.weatherplan.app.ui.plan
 
+import android.text.format.DateUtils
 import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -92,19 +93,29 @@ fun WeatherPlanScreen(
                 isRefreshing = state.isRefreshing,
                 onRefresh = onRefresh
             ) {
-                RankingList(state.city, state.rankings, state.isOffline)
+                RankingList(state.city, state.rankings, state.isOffline, state.savedAtMillis)
             }
         }
     }
 }
 
 @Composable
-private fun RankingList(city: CityLocation, rankings: List<ActivityRanking>, isOffline: Boolean) {
+private fun RankingList(
+    city: CityLocation,
+    rankings: List<ActivityRanking>,
+    isOffline: Boolean,
+    savedAtMillis: Long?
+) {
     Column {
         Text(stringResource(R.string.rankings_title, city.name), style = MaterialTheme.typography.titleMedium)
         if (isOffline) {
             Text(
-                stringResource(R.string.offline_notice),
+                if (savedAtMillis != null) {
+                    // e.g. "3 hours ago", localised by Android
+                    stringResource(R.string.offline_notice_saved, DateUtils.getRelativeTimeSpanString(savedAtMillis))
+                } else {
+                    stringResource(R.string.offline_notice)
+                },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.error
             )
@@ -119,7 +130,7 @@ private fun RankingList(city: CityLocation, rankings: List<ActivityRanking>, isO
                         Column {
                             Text(
                                 ranking.bestDate?.let { stringResource(R.string.best_day, it) }
-                                    ?: stringResource(R.string.no_forecast_data)
+                                    ?: stringResource(R.string.no_good_day)
                             )
                             Spacer(Modifier.height(4.dp))
                             LinearProgressIndicator(

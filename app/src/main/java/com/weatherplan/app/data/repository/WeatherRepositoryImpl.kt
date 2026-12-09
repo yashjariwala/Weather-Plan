@@ -1,15 +1,17 @@
 package com.weatherplan.app.data.repository
 
+import com.weatherplan.app.data.local.ForecastBundle
 import com.weatherplan.app.data.local.ForecastCache
 import com.weatherplan.app.data.mapper.toDailyWeatherList
+import com.weatherplan.app.data.mapper.withAirQuality
 import com.weatherplan.app.data.mapper.toDomainLocations
 import com.weatherplan.app.data.mapper.withWaves
+import com.weatherplan.app.data.remote.api.AirQualityApi
 import com.weatherplan.app.data.remote.api.ForecastApi
 import com.weatherplan.app.data.remote.api.GeoLocationApi
 import com.weatherplan.app.data.remote.api.MarineApi
 import com.weatherplan.app.domain.model.CityLocation
 import com.weatherplan.app.data.remote.dto.ForecastResponseDto
-import com.weatherplan.app.data.remote.dto.MarineResponseDto
 import com.weatherplan.app.domain.model.DataError
 import com.weatherplan.app.domain.model.Forecast
 import com.weatherplan.app.domain.repository.WeatherRepository
@@ -28,14 +30,16 @@ class WeatherRepositoryImpl(
     private val geoLocationApi: GeoLocationApi,
     private val forecastApi: ForecastApi,
     private val marineApi: MarineApi,
+    private val airQualityApi: AirQualityApi,
     private val forecastCache: ForecastCache,
-    private val now: () -> Long = System::currentTimeMillis
+    private val now: () -> Long = System::currentTimeMillis,
+    private val language: () -> String = { Locale.getDefault().language }   // e.g. "de" → "München"
 ) : WeatherRepository {
     override suspend fun searchCities(query: String): Result<List<CityLocation>> {
         val trimmed = query.trim()
         if (trimmed.isEmpty()) return Result.success(emptyList())
         return try {
-            Result.success(geoLocationApi.searchCities(trimmed).results.toDomainLocations())
+            Result.success(geoLocationApi.searchCities(trimmed, language = language()).results.toDomainLocations())
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -49,27 +53,31 @@ class WeatherRepositoryImpl(
         timeZone: String
     ): Result<Forecast> {
         return try {
-            // Weather and waves are independent, so fetch them at the same time.
-            val (response, marine) = coroutineScope {
+            // The three calls are independent, so run them at the same time. Only the
+            // weather is required: waves and air quality are extras that may be missing.
+            val bundle = coroutineScope {
                 val weather = async {
                     forecastApi.getDailyForecast(latitude = latitude, longitude = longitude, timezone = timeZone)
                 }
-                val waves = async { fetchWavesOrNull(latitude, longitude, timeZone) }
-                weather.await() to waves.await()
+                val waves = async { orNull { marineApi.getDailyWaves(latitude = latitude, longitude = longitude, timezone = timeZone) } }
+                val air = async { orNull { airQualityApi.getHourlyAirQuality(latitude = latitude, longitude = longitude, timezone = timeZone) } }
+                ForecastBundle(weather.await(), waves.await(), air.await())
             }
-            forecastCache.save(latitude, longitude, response)
-            Result.success(Forecast(response.toDailyWeatherList().withWaves(marine)))
+            forecastCache.save(latitude, longitude, bundle.copy(savedAtMillis = now()))   // waves and air quality too
+            Result.success(Forecast(bundle.toDays()))
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            // Offline or API down: fall back to the last saved forecast for this place,
-            // keeping only today and later so old days never show up as upcoming.
-            val cachedDays = forecastCache.load(latitude, longitude)?.let { cached ->
-                val today = cached.today()
-                cached.toDailyWeatherList().filter { it.date >= today } // ISO dates sort as text
+            // Offline or API down: fall back to the last saved forecast for this place if it
+            // is recent enough, keeping only today and later so old days never show as upcoming.
+            val cached = forecastCache.load(latitude, longitude)
+                ?.takeIf { now() - it.savedAtMillis <= MAX_CACHE_AGE_MILLIS }
+            val cachedDays = cached?.let { bundle ->
+                val today = bundle.forecast.today()
+                bundle.toDays().filter { it.date >= today }   // ISO dates sort as text
             }
-            if (!cachedDays.isNullOrEmpty()) {
-                Result.success(Forecast(cachedDays, isFromCache = true))
+            if (cached != null && !cachedDays.isNullOrEmpty()) {
+                Result.success(Forecast(cachedDays, cachedAtMillis = cached.savedAtMillis))
             } else {
                 Result.failure(e.toDataError())
             }
@@ -77,10 +85,21 @@ class WeatherRepositoryImpl(
 
     }
 
-    /** Waves are a bonus: if the Marine API fails, the forecast should still load. */
-    private suspend fun fetchWavesOrNull(latitude: Double, longitude: Double, timeZone: String): MarineResponseDto? =
+    private companion object {
+        /** Older forecasts are too unreliable to show, even offline. */
+        const val MAX_CACHE_AGE_MILLIS = 48L * 60 * 60 * 1000
+    }
+
+    /** One mapping path for fresh and cached data, so they can't drift apart. */
+    private fun ForecastBundle.toDays() =
+        forecast.toDailyWeatherList()
+            .withWaves(marine)
+            .withAirQuality(airQuality)
+
+    /** For optional data: a failure becomes `null` instead of failing the whole forecast. */
+    private suspend fun <T> orNull(call: suspend () -> T): T? =
         try {
-            marineApi.getDailyWaves(latitude = latitude, longitude = longitude, timezone = timeZone)
+            call()
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

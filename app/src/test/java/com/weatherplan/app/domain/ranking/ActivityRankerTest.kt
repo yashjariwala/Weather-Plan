@@ -16,7 +16,8 @@ class ActivityRankerTest {
         wind: Double? = null,
         code: Int? = null,
         waves: Double? = null,
-        depth: Double? = null
+        depth: Double? = null,
+        aqi: Int? = null
     ) = WeatherData(
         date = "2026-12-10",
         weatherCode = code,
@@ -26,7 +27,8 @@ class ActivityRankerTest {
         snowFallSum = snow,
         windSpeedMax = wind,
         waveHeightMax = waves,
-        snowDepthMax = depth
+        snowDepthMax = depth,
+        airQualityMax = aqi
     )
 
     @Test
@@ -83,9 +85,13 @@ class ActivityRankerTest {
     }
 
     @Test
-    fun `flat sea gets no wave points`() {
-        // waves 0.2 → 0, wind 10 → +20, rain 0 → +15, temp 25 → +15
-        assertEquals(50, ActivityRanker.surfingScore(day(tempMax = 25.0, rain = 0.0, wind = 10.0, waves = 0.2)))
+    fun `flat sea scores 0 however nice the weather`() {
+        assertEquals(0, ActivityRanker.surfingScore(day(tempMax = 25.0, rain = 0.0, wind = 10.0, waves = 0.2)))
+    }
+
+    @Test
+    fun `dangerously big waves score 0`() {
+        assertEquals(0, ActivityRanker.surfingScore(day(tempMax = 25.0, rain = 0.0, wind = 10.0, waves = 6.0)))
     }
 
     @Test
@@ -161,5 +167,37 @@ class ActivityRankerTest {
     fun `forecast with only incomplete days ranks nothing`() {
         val result = ActivityRanker.rank(listOf(day(tempMax = 20.0), day(wind = 10.0)))
         assertTrue(result.all { it.score == 0 && it.bestDate == null })
+    }
+
+    @Test
+    fun `unhealthy air lowers outdoor and raises indoor sightseeing`() {
+        // perfect weather (100) but AQI 160 → -40 → outdoor 60, indoor 100 - 60 = 40
+        val smoggy = day(tempMax = 22.0, rain = 0.0, wind = 10.0, code = 0, aqi = 160)
+        assertEquals(60, ActivityRanker.outdoorSightseeingScore(smoggy))
+
+        // mediocre day: rain 0 → +30, code 3 → +10 = 40, AQI 160 → -40 → 0 → indoor 100
+        val greySmoggy = day(tempMax = 10.0, rain = 0.0, wind = 30.0, code = 3, aqi = 160)
+        assertEquals(0, ActivityRanker.outdoorSightseeingScore(greySmoggy))
+        assertEquals(100, ActivityRanker.indoorSightseeingScore(greySmoggy))
+    }
+
+    @Test
+    fun `good or unknown air quality does not change outdoor score`() {
+        val clean = day(tempMax = 22.0, rain = 0.0, wind = 10.0, code = 0, aqi = 30)
+        val unknown = day(tempMax = 22.0, rain = 0.0, wind = 10.0, code = 0)
+        assertEquals(100, ActivityRanker.outdoorSightseeingScore(clean))
+        assertEquals(100, ActivityRanker.outdoorSightseeingScore(unknown))
+    }
+
+    @Test
+    fun `activity scoring 0 every day has no best day`() {
+        // inland (no waves) → surfing scores 0 on both days
+        val days = listOf(
+            day(tempMax = 25.0, rain = 0.0, wind = 10.0).copy(date = "2026-12-10"),
+            day(tempMax = 26.0, rain = 0.0, wind = 10.0).copy(date = "2026-12-11")
+        )
+        val surfing = ActivityRanker.rank(days).first { it.activity == Activity.SURFING }
+        assertEquals(0, surfing.score)
+        assertEquals(null, surfing.bestDate)
     }
 }

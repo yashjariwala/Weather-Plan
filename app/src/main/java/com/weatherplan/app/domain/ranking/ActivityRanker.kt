@@ -37,15 +37,15 @@ object ActivityRanker {
     }
 
     /**
-     * Waves are what make surfing possible. No wave data means inland (or unknown),
-     * and we don't recommend surfing without knowing the sea.
+     * Waves are what make surfing possible. No wave data means inland (or unknown), and
+     * a flat or dangerous sea means no surfing at all — nice weather can't make up for it.
      */
     fun surfingScore(day: WeatherData): Int {
         val waves = day.waveHeightMax ?: return 0               // metres
         var points = when {
             waves in 1.0..2.5 -> 50                              // ideal for most surfers
             waves in 0.5..1.0 || waves in 2.5..4.0 -> 25         // small, or big and experts-only
-            else -> 0                                            // flat or dangerous
+            else -> return 0                                     // flat or dangerous: unsurfable
         }
         val wind = day.windSpeedMax
         if (wind != null && wind < 20) points += 20              // light wind keeps waves clean
@@ -72,7 +72,16 @@ object ActivityRanker {
         if (wind != null && wind < 25) points += 20
         val weatherCode = day.weatherCode
         if (weatherCode != null && weatherCode in 0..3) points += 10
-        return points
+        val aqi = day.airQualityMax                          // US AQI; unknown is neutral
+        if (aqi != null) {
+            points -= when {
+                aqi > 150 -> 40                              // unhealthy for everyone
+                aqi > 100 -> 25                              // unhealthy for sensitive groups
+                aqi > 50 -> 10                               // moderate
+                else -> 0
+            }
+        }
+        return points.coerceAtLeast(0)
     }
 
     fun indoorSightseeingScore(day: WeatherData): Int = max(40,(100-outdoorSightseeingScore(day)))
@@ -96,7 +105,8 @@ object ActivityRanker {
             ActivityRanking(
                 activity = activity,
                 score = if (scored.isEmpty()) 0 else scored.sumOf { it.second } / scored.size,
-                bestDate = scored.maxByOrNull { it.second }?.first?.date
+                // A day scoring 0 isn't a "best day" for anything, so don't name one.
+                bestDate = scored.maxByOrNull { it.second }?.takeIf { it.second > 0 }?.first?.date
             )
         }.sortedByDescending { it.score }
     }

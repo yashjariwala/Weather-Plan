@@ -14,7 +14,8 @@ sealed interface WeatherPlanUiState {
         val rankings: List<ActivityRanking>,
         val days: List<WeatherData> = emptyList(),
         val isRefreshing: Boolean = false,
-        val isOffline: Boolean = false
+        val isOffline: Boolean = false,
+        val savedAtMillis: Long? = null    // when the offline data was fetched
     ) : WeatherPlanUiState
     data class Error(@StringRes val messageRes: Int) : WeatherPlanUiState
 }

@@ -9,7 +9,8 @@ data class WeatherData(
     val snowFallSum : Double?,
     val windSpeedMax: Double?,
     val waveHeightMax: Double? = null,  // metres; null inland or when unknown
-    val snowDepthMax: Double? = null    // metres of snow on the ground
+    val snowDepthMax: Double? = null,   // metres of snow on the ground
+    val airQualityMax: Int? = null      // worst US AQI of the day; null when not forecast
 ) {
     val condition: WeatherCondition get() = WeatherCondition.fromCode(weatherCode)
 

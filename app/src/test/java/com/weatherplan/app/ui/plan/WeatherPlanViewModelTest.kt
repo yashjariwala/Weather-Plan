@@ -23,6 +23,8 @@ import org.junit.Test
 import com.weatherplan.app.domain.model.DataError
 import java.io.IOException
 
+private const val SAVED_AT = 1_796_900_000_000L
+
 private class FakeWeatherRepository : WeatherRepository {
     var citiesResult: Result<List<CityLocation>> = Result.success(emptyList())
     var forecastResult: Result<List<WeatherData>> = Result.success(emptyList())
@@ -39,7 +41,7 @@ private class FakeWeatherRepository : WeatherRepository {
         timeZone: String
     ): Result<Forecast> {
         forecastGate?.await()
-        return forecastResult.map { Forecast(it, isFromCache = forecastFromCache) }
+        return forecastResult.map { Forecast(it, cachedAtMillis = if (forecastFromCache) SAVED_AT else null) }
     }
 }
 
@@ -222,5 +224,6 @@ class WeatherPlanViewModelTest {
 
         val state = viewModel.uiState.value as WeatherPlanUiState.Rankings
         assertTrue(state.isOffline)
+        assertEquals(SAVED_AT, state.savedAtMillis)
     }
 }

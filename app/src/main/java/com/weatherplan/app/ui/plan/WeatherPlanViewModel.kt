@@ -83,7 +83,8 @@ class WeatherPlanViewModel(private val repository: WeatherRepository) : ViewMode
                         city = city,
                         rankings = ActivityRanker.rank(days),
                         days = days,
-                        isOffline = forecast.isFromCache
+                        isOffline = forecast.isFromCache,
+                        savedAtMillis = forecast.cachedAtMillis
                     )
                 }
             }

@@ -27,3 +27,7 @@ jobs:
 
       - name: Build APK
         run: ./gradlew assembleDebug
+
+      # Catches R8 / shrinking build errors. Runtime crashes in release still need a device check.
+      - name: Build release APK
+        run: ./gradlew assembleRelease

@@ -2,12 +2,13 @@ package com.weatherplan.app.di
 
 import com.weatherplan.app.BuildConfig
 import com.weatherplan.app.data.local.ForecastCache
+import com.weatherplan.app.data.remote.ApiJson
+import com.weatherplan.app.data.remote.api.AirQualityApi
 import com.weatherplan.app.data.remote.api.ForecastApi
 import com.weatherplan.app.data.remote.api.GeoLocationApi
 import com.weatherplan.app.data.remote.api.MarineApi
 import com.weatherplan.app.data.repository.WeatherRepositoryImpl
 import com.weatherplan.app.domain.repository.WeatherRepository
-import kotlinx.serialization.json.Json
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
@@ -18,10 +19,7 @@ import java.util.concurrent.TimeUnit
 
 class AppContainer(cacheDir: File) {
 
-    private val json = Json {
-        ignoreUnknownKeys = true // Ignore extra fields
-        isLenient = false
-    }
+    private val json = ApiJson
 
     private val loggingInterceptor: HttpLoggingInterceptor = HttpLoggingInterceptor().apply {
         level = HttpLoggingInterceptor.Level.BASIC
@@ -39,6 +37,7 @@ class AppContainer(cacheDir: File) {
         const val GEOLOCATION_BASE_URL = "https://geocoding-api.open-meteo.com/"
         const val FORECAST_BASE_URL = "https://api.open-meteo.com/"
         const val MARINE_BASE_URL = "https://marine-api.open-meteo.com/"
+        const val AIR_QUALITY_BASE_URL = "https://air-quality-api.open-meteo.com/"
     }
 
     private val geoLocationRetrofit: Retrofit = Retrofit.Builder()
@@ -59,6 +58,12 @@ class AppContainer(cacheDir: File) {
         .addConverterFactory(json.asConverterFactory(contentType))
         .build()
 
+    private val airQualityRetrofit: Retrofit = Retrofit.Builder()
+        .baseUrl(AIR_QUALITY_BASE_URL)
+        .client(okHttpClient)
+        .addConverterFactory(json.asConverterFactory(contentType))
+        .build()
+
     private val geoLocationApi: GeoLocationApi by lazy{
        geoLocationRetrofit.create(GeoLocationApi::class.java)
     }
@@ -71,8 +76,12 @@ class AppContainer(cacheDir: File) {
         marineRetrofit.create(MarineApi::class.java)
     }
 
+    private val airQualityApi: AirQualityApi by lazy {
+        airQualityRetrofit.create(AirQualityApi::class.java)
+    }
+
     val weatherRepository: WeatherRepository by lazy {
-        WeatherRepositoryImpl(geoLocationApi, forecastApi, marineApi, ForecastCache(cacheDir, json))
+        WeatherRepositoryImpl(geoLocationApi, forecastApi, marineApi, airQualityApi, ForecastCache(cacheDir, json))
     }
 
 }
