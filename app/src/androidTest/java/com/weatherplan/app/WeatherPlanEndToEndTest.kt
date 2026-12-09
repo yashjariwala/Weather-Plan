@@ -3,6 +3,8 @@ package com.weatherplan.app
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
@@ -20,7 +22,7 @@ class WeatherPlanEndToEndTest {
         composeRule.onNodeWithText("City").performTextInput("Zermatt")
 
         composeRule.waitUntilAtLeastOneExists(hasText("Switzerland", substring = true), timeoutMillis = 10_000)
-        composeRule.onNodeWithText("Switzerland", substring = true).performClick()
+        composeRule.onAllNodesWithText("Switzerland", substring = true).onFirst().performClick()
 
         composeRule.waitUntilAtLeastOneExists(hasText("Next 7 days in Zermatt"), timeoutMillis = 10_000)
         composeRule.onNodeWithText("Skiing", substring = true).assertExists()
