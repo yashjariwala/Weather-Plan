@@ -18,6 +18,12 @@ class WeatherPlanViewModel(private val repository: WeatherRepository) : ViewMode
 
     private var searchJob : Job? = null
 
+    private var lastAction: (() -> Unit)? = null
+
+    fun onRetry() {
+        lastAction?.invoke()
+    }
+
     fun onQueryChanged(query: String){
         searchJob?.cancel()
         if (query.trim().length < 2){
@@ -31,6 +37,7 @@ class WeatherPlanViewModel(private val repository: WeatherRepository) : ViewMode
     }
 
     private suspend fun search(query: String){
+        lastAction = { onSearch(query) }
         _uiState.value = WeatherPlanUiState.Loading
         repository.searchCities(query)
             .onSuccess { cities -> _uiState.value = WeatherPlanUiState.CityResults(cities)}
@@ -47,6 +54,7 @@ class WeatherPlanViewModel(private val repository: WeatherRepository) : ViewMode
     }
 
     fun onCitySelected(city: CityLocation) {
+        lastAction = { onCitySelected(city) }
         searchJob?.cancel()
         viewModelScope.launch {
             _uiState.value = WeatherPlanUiState.Loading

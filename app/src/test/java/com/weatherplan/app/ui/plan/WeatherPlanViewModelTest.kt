@@ -108,4 +108,13 @@ class WeatherPlanViewModelTest {
         advanceTimeBy(1_000)
         assertEquals(WeatherPlanUiState.Idle, viewModel.uiState.value)
     }
+
+    @Test
+    fun `retry after forecast failure loads rankings`() {
+        repository.forecastResult = Result.failure(IOException())
+        viewModel.onCitySelected(mumbai)
+        repository.forecastResult = Result.success(emptyList())
+        viewModel.onRetry()
+        assertTrue(viewModel.uiState.value is WeatherPlanUiState.Rankings)
+    }
 }
