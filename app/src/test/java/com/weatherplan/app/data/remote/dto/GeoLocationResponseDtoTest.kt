@@ -1,9 +1,9 @@
 package com.weatherplan.app.data.remote.dto
 
-import org.junit.Assert.assertNull
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class GeoLocationResponseDtoTest {

@@ -2,10 +2,10 @@ package com.weatherplan.app.data.mapper
 
 import com.weatherplan.app.data.remote.dto.CityResultDto
 import com.weatherplan.app.data.remote.dto.GeoLocationResponseDto
+import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
-import kotlinx.serialization.json.Json
 import org.junit.Test
 
 class CityMapperTest {
