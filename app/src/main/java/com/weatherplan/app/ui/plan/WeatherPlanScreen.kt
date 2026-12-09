@@ -13,6 +13,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -80,7 +81,16 @@ private fun RankingList(city: CityLocation, rankings: List<ActivityRanking>) {
             itemsIndexed(rankings, key = { _, ranking -> ranking.activity }) { index, ranking ->
                 ListItem(
                     headlineContent = { Text("${index + 1}. ${ranking.activity.label()}") },
-                    supportingContent = { Text(ranking.bestDate?.let { "Best day: $it" } ?: "No forecast data") },
+                    supportingContent = {
+                        Column {
+                            Text(ranking.bestDate?.let { "Best day: $it" } ?: "No forecast data")
+                            Spacer(Modifier.height(4.dp))
+                            LinearProgressIndicator(
+                                progress = { ranking.score / 100f },
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                    },
                     trailingContent = { Text("${ranking.score}/100") }
                 )
             }
