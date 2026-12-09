@@ -11,6 +11,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Button
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -35,6 +36,7 @@ fun WeatherPlanScreen(
     onSearch: (String) -> Unit,
     onQueryChanged: (String) -> Unit,
     onCitySelected: (CityLocation) -> Unit,
+    onRetry: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     var query by rememberSaveable { mutableStateOf("") }
@@ -59,7 +61,11 @@ fun WeatherPlanScreen(
             WeatherPlanUiState.Idle -> Text("Search for a city to plan your week")
             WeatherPlanUiState.Loading -> Text("Loading…")
             is WeatherPlanUiState.CityResults -> CityList(state.cities, onCitySelected)
-            is WeatherPlanUiState.Error -> Text(state.message)
+            is WeatherPlanUiState.Error -> Column {
+                Text(state.message)
+                Spacer(Modifier.height(8.dp))
+                Button(onClick = onRetry) { Text("Retry") }
+            }
             is WeatherPlanUiState.Rankings -> RankingList(state.city, state.rankings)
         }
     }
@@ -117,7 +123,7 @@ private fun CityList(
 @Composable
 private fun IdlePreview() {
     WeatherPlanTheme {
-        WeatherPlanScreen(state = WeatherPlanUiState.Idle, onSearch = {} , onCitySelected = {},onQueryChanged = {},)
+        WeatherPlanScreen(state = WeatherPlanUiState.Idle, onSearch = {} , onCitySelected = {},onQueryChanged = {}, onRetry = {})
     }
 }
 
@@ -125,7 +131,7 @@ private fun IdlePreview() {
 @Composable
 private fun LoadingPreview() {
     WeatherPlanTheme {
-        WeatherPlanScreen(state = WeatherPlanUiState.Loading, onSearch = {}, onCitySelected = {},onQueryChanged = {},)
+        WeatherPlanScreen(state = WeatherPlanUiState.Loading, onSearch = {}, onCitySelected = {},onQueryChanged = {},onRetry = {})
     }
 }
 
@@ -137,7 +143,8 @@ private fun ErrorPreview() {
             state = WeatherPlanUiState.Error("Couldn't search for cities. Check your connection."),
             onSearch = {},
             onQueryChanged = {},
-            onCitySelected = {}
+            onCitySelected = {},
+            onRetry = {}
         )
     }
 }
@@ -155,7 +162,8 @@ private fun CityResultsPreview() {
             ),
             onSearch = {},
             onQueryChanged = {},
-            onCitySelected = {}
+            onCitySelected = {},
+            onRetry = {}
         )
     }
 }
@@ -176,7 +184,8 @@ private fun RankingsPreview() {
             ),
             onSearch = {},
             onQueryChanged = {},
-            onCitySelected = {}
+            onCitySelected = {},
+            onRetry = {}
         )
     }
 }
