@@ -12,6 +12,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -59,7 +60,7 @@ fun WeatherPlanScreen(
 
         when (state) {
             WeatherPlanUiState.Idle -> Text("Search for a city to plan your week")
-            WeatherPlanUiState.Loading -> Text("Loading…")
+            WeatherPlanUiState.Loading -> CircularProgressIndicator()
             is WeatherPlanUiState.CityResults -> CityList(state.cities, onCitySelected)
             is WeatherPlanUiState.Error -> Column {
                 Text(state.message)
