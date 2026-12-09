@@ -5,6 +5,8 @@ import com.weatherplan.app.domain.model.Activity
 import com.weatherplan.app.domain.model.CityLocation
 import com.weatherplan.app.domain.model.Forecast
 import com.weatherplan.app.domain.model.WeatherData
+import com.weatherplan.app.domain.repository.LocationProvider
+import com.weatherplan.app.domain.repository.RecentCitiesRepository
 import com.weatherplan.app.domain.repository.WeatherRepository
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -24,6 +26,21 @@ import com.weatherplan.app.domain.model.DataError
 import java.io.IOException
 
 private const val SAVED_AT = 1_796_900_000_000L
+
+private class FakeLocationProvider : LocationProvider {
+    var city: CityLocation? = null
+    override suspend fun currentCity() = city
+}
+
+private class FakeRecentCities : RecentCitiesRepository {
+    val saved = mutableListOf<CityLocation>()
+    override suspend fun getRecent(): List<CityLocation> = saved.toList()
+    override suspend fun add(city: CityLocation): List<CityLocation> {
+        saved.removeAll { it.id == city.id }
+        saved.add(0, city)
+        return saved.toList()
+    }
+}
 
 private class FakeWeatherRepository : WeatherRepository {
     var citiesResult: Result<List<CityLocation>> = Result.success(emptyList())
@@ -48,6 +65,8 @@ private class FakeWeatherRepository : WeatherRepository {
 @OptIn(ExperimentalCoroutinesApi::class)
 class WeatherPlanViewModelTest {
     private val repository = FakeWeatherRepository()
+    private val recentCities = FakeRecentCities()
+    private val location = FakeLocationProvider()
     private lateinit var viewModel: WeatherPlanViewModel
     private val mumbai = CityLocation(id = 1, name = "Mumbai", latitude = 19.07, longitude = 72.88)
     private val zermatt = CityLocation(id = 2, name = "Zermatt", latitude = 46.02, longitude = 7.75)
@@ -55,7 +74,7 @@ class WeatherPlanViewModelTest {
     @Before
     fun setUp() {
         Dispatchers.setMain(UnconfinedTestDispatcher())
-        viewModel = WeatherPlanViewModel(repository)
+        viewModel = WeatherPlanViewModel(repository, recentCities, location)
     }
 
     @After
@@ -225,5 +244,126 @@ class WeatherPlanViewModelTest {
         val state = viewModel.uiState.value as WeatherPlanUiState.Rankings
         assertTrue(state.isOffline)
         assertEquals(SAVED_AT, state.savedAtMillis)
+    }
+
+    @Test
+    fun `recent cities saved earlier are loaded at start`() = runTest {
+        recentCities.saved.add(zermatt)
+        val fresh = WeatherPlanViewModel(repository, recentCities, location)
+        assertEquals(listOf(zermatt), fresh.recentCities.value)
+    }
+
+    @Test
+    fun `opening a city records it as the most recent`() = runTest {
+        viewModel.onCitySelected(mumbai)
+        viewModel.onCitySelected(zermatt)
+        assertEquals(listOf(zermatt, mumbai), viewModel.recentCities.value)
+    }
+
+    private val sunny = WeatherData("2026-12-10", 0, 22.0, 15.0, 0.0, 0.0, 10.0)
+
+    @Test
+    fun `recent cities get their best activity this week`() = runTest {
+        recentCities.saved.add(zermatt)
+        repository.forecastResult = Result.success(listOf(sunny))
+
+        val fresh = WeatherPlanViewModel(repository, recentCities, location)
+
+        val place = fresh.home.value.places.single()
+        assertEquals(zermatt, place.city)
+        assertEquals(Activity.OUTDOOR_SIGHTSEEING, place.best?.activity)
+    }
+
+    @Test
+    fun `a recent city whose forecast fails is still listed, without a score`() = runTest {
+        recentCities.saved.add(zermatt)
+        repository.forecastResult = Result.failure(IOException("offline"))
+
+        val fresh = WeatherPlanViewModel(repository, recentCities, location)
+
+        assertEquals(listOf(PlaceItem(zermatt, null)), fresh.home.value.places)
+    }
+
+    @Test
+    fun `opening a city reuses its ranking for the home screen score`() = runTest {
+        repository.forecastResult = Result.success(listOf(sunny))
+        viewModel.onCitySelected(mumbai)
+        assertEquals(Activity.OUTDOOR_SIGHTSEEING, viewModel.home.value.places.single().best?.activity)
+    }
+
+    @Test
+    fun `near you starts by offering to use location`() {
+        assertEquals(NearbyState.NotRequested, viewModel.home.value.nearby)
+    }
+
+    @Test
+    fun `refusing location permission shows the denied state`() {
+        viewModel.onLocationPermissionResult(granted = false)
+        assertEquals(NearbyState.Denied, viewModel.home.value.nearby)
+    }
+
+    @Test
+    fun `granting location shows the best activity where the user is`() = runTest {
+        location.city = mumbai
+        repository.forecastResult = Result.success(listOf(sunny))
+
+        viewModel.onLocationPermissionResult(granted = true)
+
+        val nearby = viewModel.home.value.nearby as NearbyState.Ready
+        assertEquals(mumbai, nearby.city)
+        assertEquals(sunny, nearby.today)   // today's weather comes with it, no extra request
+        assertEquals(Activity.OUTDOOR_SIGHTSEEING, nearby.best.activity)
+    }
+
+    @Test
+    fun `no location fix shows unavailable, and retry can recover`() = runTest {
+        location.city = null
+        viewModel.onLocationPermissionResult(granted = true)
+        assertEquals(NearbyState.Unavailable, viewModel.home.value.nearby)
+
+        location.city = mumbai
+        repository.forecastResult = Result.success(listOf(sunny))
+        viewModel.onRetryNearby()
+        assertTrue(viewModel.home.value.nearby is NearbyState.Ready)
+    }
+
+    @Test
+    fun `near you refreshes on resume only once it is over 30 minutes old`() = runTest {
+        var clock = 0L
+        val vm = WeatherPlanViewModel(repository, recentCities, location, now = { clock })
+        location.city = mumbai
+        repository.forecastResult = Result.success(listOf(sunny))
+        vm.onLocationPermissionResult(granted = true)
+
+        location.city = zermatt                       // the user travels
+        clock += 10 * 60 * 1000L
+        vm.onLocationPermissionResult(granted = true) // resume after 10 min: keep the card
+        assertEquals(mumbai, (vm.home.value.nearby as NearbyState.Ready).city)
+
+        clock += 30 * 60 * 1000L
+        vm.onLocationPermissionResult(granted = true) // resume after 40 min: refresh
+        assertEquals(zermatt, (vm.home.value.nearby as NearbyState.Ready).city)
+    }
+
+    @Test
+    fun `a recent city shows as loading until its forecast arrives`() = runTest {
+        recentCities.saved.add(zermatt)
+        repository.forecastResult = Result.success(listOf(sunny))
+        val gate = CompletableDeferred<Unit>()
+        repository.forecastGate = gate
+
+        val fresh = WeatherPlanViewModel(repository, recentCities, location)
+        assertEquals(true, fresh.home.value.places.single().loading)
+
+        gate.complete(Unit)
+        assertEquals(false, fresh.home.value.places.single().loading)
+        assertEquals(Activity.OUTDOOR_SIGHTSEEING, fresh.home.value.places.single().best?.activity)
+    }
+
+    @Test
+    fun `opening a city whose forecast fails marks its home row unavailable, not loading`() = runTest {
+        repository.forecastResult = Result.failure(IOException("offline"))
+        viewModel.onCitySelected(mumbai)
+        assertEquals(PlaceItem(mumbai, best = null, loading = false), viewModel.home.value.places.single())
     }
 }

@@ -5,9 +5,11 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Rule
 import org.junit.Test
 
@@ -19,12 +21,19 @@ class WeatherPlanEndToEndTest {
 
     @Test
     fun searchSelectCityAndSeeRankings() {
-        composeRule.onNodeWithText("City").performTextInput("Zermatt")
+        composeRule.onNodeWithText(string(R.string.search_label)).performTextInput("Zermatt")
 
         composeRule.waitUntilAtLeastOneExists(hasText("Switzerland", substring = true), timeoutMillis = 10_000)
         composeRule.onAllNodesWithText("Switzerland", substring = true).onFirst().performClick()
 
-        composeRule.waitUntilAtLeastOneExists(hasText("Next 7 days in Zermatt"), timeoutMillis = 10_000)
-        composeRule.onNodeWithText("Skiing", substring = true).assertExists()
+        composeRule.waitUntilAtLeastOneExists(hasText(string(R.string.this_week_in)), timeoutMillis = 10_000)
+        composeRule.onNodeWithText("Zermatt").assertExists()
+        composeRule.onNodeWithText("Skiing", substring = true).assertExists()   // #1 card or a numbered row
+
+        // Back returns to the same search results
+        composeRule.onNodeWithContentDescription(string(R.string.back)).performClick()
+        composeRule.waitUntilAtLeastOneExists(hasText("Switzerland", substring = true), timeoutMillis = 10_000)
     }
+
+    private fun string(id: Int) = InstrumentationRegistry.getInstrumentation().targetContext.getString(id)
 }

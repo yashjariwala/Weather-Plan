@@ -2,6 +2,8 @@ package com.weatherplan.app.di
 
 import com.weatherplan.app.BuildConfig
 import com.weatherplan.app.data.local.ForecastCache
+import com.weatherplan.app.data.local.RecentCitiesStore
+import com.weatherplan.app.domain.repository.RecentCitiesRepository
 import com.weatherplan.app.data.remote.ApiJson
 import com.weatherplan.app.data.remote.api.AirQualityApi
 import com.weatherplan.app.data.remote.api.ForecastApi
@@ -14,10 +16,16 @@ import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
 import retrofit2.Retrofit
 import retrofit2.converter.kotlinx.serialization.asConverterFactory
+import android.content.Context
+import com.weatherplan.app.data.location.AndroidLocationProvider
+import com.weatherplan.app.domain.repository.LocationProvider
 import java.io.File
 import java.util.concurrent.TimeUnit
 
-class AppContainer(cacheDir: File) {
+class AppContainer(context: Context) {
+    private val cacheDir: File = context.cacheDir
+    private val filesDir: File = context.filesDir
+
 
     private val json = ApiJson
 
@@ -84,4 +92,9 @@ class AppContainer(cacheDir: File) {
         WeatherRepositoryImpl(geoLocationApi, forecastApi, marineApi, airQualityApi, ForecastCache(cacheDir, json))
     }
 
+    val recentCities: RecentCitiesRepository by lazy {
+        RecentCitiesStore(File(filesDir, "recent_cities.json"), json)
+    }
+
+    val locationProvider: LocationProvider by lazy { AndroidLocationProvider(context) }
 }

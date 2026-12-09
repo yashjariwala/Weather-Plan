@@ -2,20 +2,93 @@
     <string name="app_name">Weather Plan</string>
 
     <!-- Search -->
-    <string name="search_label">City</string>
+    <string name="search_label">Search a city</string>
     <string name="search_clear">Clear search</string>
-    <string name="search_hint">Search for a city to plan your week</string>
+    <string name="search_hint">Find activities for your next 7 days</string>
+    <string name="your_places">Your places this week</string>
+    <string name="place_loading">Checking forecast…</string>
+    <string name="place_unavailable">Forecast unavailable</string>
+    <string name="place_summary">%1$s · %2$s</string>
+    <string name="near_you_city">Near you · %1$s</string>
+    <string name="today_low">Today · Low %1$d°</string>
+    <string name="today">Today</string>
+    <string name="best_this_week">Best this week</string>
+    <string name="near_you_use">Use current location</string>
+    <string name="near_you_locating">Finding your location…</string>
+    <string name="near_you_denied">Location access is off.</string>
+    <string name="near_you_settings">Settings</string>
+    <string name="near_you_unavailable">Couldn\'t find your location.</string>
+    <string name="your_location">Your location</string>
+    <string name="ideas_title">Try a destination</string>
     <string name="no_cities_found">No cities found. Try another name.</string>
     <string name="retry">Retry</string>
 
     <!-- Rankings -->
-    <string name="rankings_title">Next 7 days in %1$s</string>
-    <string name="ranking_position">%1$d. %2$s</string>
-    <string name="best_day">Best day: %1$s</string>
     <string name="offline_notice">Offline – showing your last saved forecast</string>
     <string name="offline_notice_saved">Offline – showing forecast saved %1$s</string>
     <string name="no_good_day">No good day this week</string>
-    <string name="score_out_of_100">%1$d/100</string>
+    <string name="no_data_skiing">Snow data unavailable</string>
+    <string name="no_data_surfing">Wave data unavailable</string>
+    <string name="no_data_sightseeing">Weather data unavailable</string>
+
+    <string name="back">Back to search</string>
+    <string name="refresh">Refresh</string>
+    <string name="this_week_in">This week in</string>
+    <string name="today_summary">%1$d°, %2$s</string>
+    <string name="best_pick">#1 · Best pick</string>
+    <string name="ranking_position">%1$d. %2$s</string>
+    <string name="best_day">Best day: %1$s</string>
+    <string name="score_out_of">%1$d/100</string>
+    <string name="suitability">Suitability</string>
+    <string name="also_this_week">Other activities</string>
+    <string name="score_description">Score %1$d out of 100</string>
+
+    <!-- Why a day scores well. Joined into one sentence, e.g. "Snow cover, cold temperatures and low wind." -->
+    <string name="reasons_one">%1$s.</string>
+    <string name="reasons_two">%1$s and %2$s.</string>
+    <string name="reasons_three">%1$s, %2$s and %3$s.</string>
+    <string name="reason_snow_cover">snow cover</string>
+    <string name="reason_fresh_snow">fresh snow</string>
+    <string name="reason_cold">cold temperatures</string>
+    <string name="reason_low_wind">low wind</string>
+    <string name="reason_good_waves">ideal wave height</string>
+    <string name="reason_surfable_waves">surfable waves</string>
+    <string name="reason_dry">dry weather</string>
+    <string name="reason_warm">warm temperatures</string>
+    <string name="reason_pleasant_temperature">comfortable temperatures</string>
+    <string name="reason_clear_skies">clear skies</string>
+    <string name="reason_clean_air">clean air</string>
+    <string name="reason_heavy_rain">heavy rain outside</string>
+    <string name="reason_rain">rain outside</string>
+    <string name="reason_strong_wind">strong wind</string>
+    <string name="reason_harsh_temperature">harsh temperatures</string>
+    <string name="reason_poor_air">poor air quality</string>
+
+    <!-- Best-day stats -->
+    <string name="stat_snow">Snow depth</string>
+    <string name="stat_waves">Waves</string>
+    <string name="stat_air">Air (AQI)</string>
+    <string name="stat_rain">Rain</string>
+    <string name="stat_high">High</string>
+    <string name="stat_wind">Wind</string>
+    <string name="value_degrees">%1$d°</string>
+    <string name="value_metres">%1$.2f m</string>
+    <string name="value_cm">%1$d cm</string>
+    <string name="value_mm">%1$.1f mm</string>
+    <string name="value_kmh">%1$d km/h</string>
+    <string name="value_number">%1$d</string>
+    <string name="value_missing">–</string>
+
+    <!-- Weather conditions -->
+    <string name="condition_clear">Clear</string>
+    <string name="condition_partly_cloudy">Partly cloudy</string>
+    <string name="condition_cloudy">Cloudy</string>
+    <string name="condition_fog">Fog</string>
+    <string name="condition_drizzle">Drizzle</string>
+    <string name="condition_rain">Rain</string>
+    <string name="condition_snow">Snow</string>
+    <string name="condition_thunderstorm">Thunderstorms</string>
+    <string name="condition_unknown">Mixed</string>
 
     <!-- Activities -->
     <string name="activity_skiing">Skiing</string>

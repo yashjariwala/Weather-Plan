@@ -1,56 +1,45 @@
 package com.weatherplan.app.ui.theme
 
-import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.Color
 
-private val DarkColorScheme = darkColorScheme(
-    primary = Purple80,
-    secondary = PurpleGrey80,
-    tertiary = Pink80
+// tertiaryContainer is the "hero" surface (the best-pick card); tertiary is its gold accent.
+private val LightColors = lightColorScheme(
+    primary = Navy, onPrimary = IvoryText,
+    secondary = GoldDeep, onSecondary = Color.White,
+    tertiary = Gold, onTertiary = Navy,
+    tertiaryContainer = Navy, onTertiaryContainer = IvoryText,
+    background = Ivory, onBackground = Navy,
+    surface = Ivory, onSurface = Navy,
+    surfaceVariant = Sand, onSurfaceVariant = Slate,
+    surfaceContainer = Sand, surfaceContainerHigh = Sand,
+    outline = Color(0xFFC9C2B3), outlineVariant = SandLine
 )
 
-private val LightColorScheme = lightColorScheme(
-    primary = Purple40,
-    secondary = PurpleGrey40,
-    tertiary = Pink40
-
-    /* Other default colors to override
-    background = Color(0xFFFFFBFE),
-    surface = Color(0xFFFFFBFE),
-    onPrimary = Color.White,
-    onSecondary = Color.White,
-    onTertiary = Color.White,
-    onBackground = Color(0xFF1C1B1F),
-    onSurface = Color(0xFF1C1B1F),
-    */
+private val DarkColors = darkColorScheme(
+    primary = Gold, onPrimary = Navy,
+    secondary = Gold, onSecondary = Navy,
+    tertiary = Gold, onTertiary = Navy,
+    tertiaryContainer = NavyCard, onTertiaryContainer = IvoryText,
+    background = NavyNight, onBackground = IvoryText,
+    surface = NavyNight, onSurface = IvoryText,
+    surfaceVariant = NavyRaised, onSurfaceVariant = SlateNight,
+    surfaceContainer = NavyRaised, surfaceContainerHigh = NavyRaised,
+    outline = Color(0xFF2A3550), outlineVariant = NavyLine
 )
 
+/** Fixed brand colours (no dynamic colour), designed for light and dark together. */
 @Composable
 fun WeatherPlanTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
-    // Dynamic color is available on Android 12+
-    dynamicColor: Boolean = true,
     content: @Composable () -> Unit
 ) {
-    val colorScheme = when {
-        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
-            val context = LocalContext.current
-            if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        }
-
-        darkTheme -> DarkColorScheme
-        else -> LightColorScheme
-    }
-
     MaterialTheme(
-        colorScheme = colorScheme,
+        colorScheme = if (darkTheme) DarkColors else LightColors,
         typography = Typography,
         content = content
     )
