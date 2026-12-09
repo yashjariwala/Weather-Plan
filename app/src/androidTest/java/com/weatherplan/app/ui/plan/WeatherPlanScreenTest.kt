@@ -1,8 +1,15 @@
 package com.weatherplan.app.ui.plan
 
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.text.AnnotatedString
 import androidx.test.platform.app.InstrumentationRegistry
 import com.weatherplan.app.R
 import com.weatherplan.app.domain.model.CityLocation
@@ -51,4 +58,57 @@ class WeatherPlanScreenTest {
 
         assertEquals(mumbai, selected)
     }
+
+    @Test
+    fun emptyResultsShowNoCitiesMessage() {
+        composeRule.setContent {
+            WeatherPlanScreen(
+                state = WeatherPlanUiState.CityResults(emptyList()),
+                onSearch = {}, onQueryChanged = {}, onCitySelected = {}, onRetry = {}
+            )
+        }
+
+        composeRule.onNodeWithText(string(R.string.no_cities_found)).assertExists()
+    }
+
+    @Test
+    fun clearButtonEmptiesFieldAndNotifiesViewModel() {
+        var lastQuery: String? = null
+        composeRule.setContent {
+            WeatherPlanScreen(
+                state = WeatherPlanUiState.Idle,
+                onSearch = {}, onCitySelected = {}, onRetry = {},
+                onQueryChanged = { lastQuery = it }
+            )
+        }
+
+        composeRule.onNodeWithText("City").performTextInput("Mumbai")
+        composeRule.onNodeWithContentDescription(string(R.string.search_clear)).performClick()
+
+        composeRule.onNodeWithText("City").assert(hasFieldText(""))
+        composeRule.onNodeWithContentDescription(string(R.string.search_clear)).assertDoesNotExist()
+        assertEquals("", lastQuery)
+    }
+
+    @Test
+    fun typedTextSurvivesRotation() {
+        val restorationTester = StateRestorationTester(composeRule)
+        restorationTester.setContent {
+            WeatherPlanScreen(
+                state = WeatherPlanUiState.Idle,
+                onSearch = {}, onQueryChanged = {}, onCitySelected = {}, onRetry = {}
+            )
+        }
+
+        composeRule.onNodeWithText("City").performTextInput("Mumbai")
+        restorationTester.emulateSavedInstanceStateRestore()   // what happens on rotation
+
+        composeRule.onNodeWithText("City").assert(hasFieldText("Mumbai"))
+    }
+
+    private fun string(id: Int) =
+        InstrumentationRegistry.getInstrumentation().targetContext.getString(id)
+
+    private fun hasFieldText(text: String) =
+        SemanticsMatcher.expectValue(SemanticsProperties.EditableText, AnnotatedString(text))
 }
