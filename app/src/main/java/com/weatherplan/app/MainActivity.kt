@@ -39,7 +39,8 @@ class MainActivity : ComponentActivity() {
                         onQueryChanged = viewModel::onQueryChanged,
                         onCitySelected = viewModel::onCitySelected,
                         modifier = Modifier.padding(innerPadding),
-                        onRetry = viewModel::onRetry
+                        onRetry = viewModel::onRetry,
+                        onRefresh = viewModel::onRefresh
                     )
                 }
             }

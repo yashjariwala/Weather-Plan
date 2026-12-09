@@ -21,6 +21,7 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -45,7 +46,8 @@ fun WeatherPlanScreen(
     onQueryChanged: (String) -> Unit,
     onCitySelected: (CityLocation) -> Unit,
     onRetry: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onRefresh: () -> Unit = {}
 ) {
     var query by rememberSaveable { mutableStateOf("") }
 
@@ -86,7 +88,12 @@ fun WeatherPlanScreen(
                 Spacer(Modifier.height(8.dp))
                 Button(onClick = onRetry) { Text(stringResource(R.string.retry)) }
             }
-            is WeatherPlanUiState.Rankings -> RankingList(state.city, state.rankings)
+            is WeatherPlanUiState.Rankings -> PullToRefreshBox(
+                isRefreshing = state.isRefreshing,
+                onRefresh = onRefresh
+            ) {
+                RankingList(state.city, state.rankings)
+            }
         }
     }
 }

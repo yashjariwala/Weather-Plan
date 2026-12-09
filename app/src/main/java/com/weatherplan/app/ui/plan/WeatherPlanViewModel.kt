@@ -57,16 +57,19 @@ class WeatherPlanViewModel(private val repository: WeatherRepository) : ViewMode
     fun onCitySelected(city: CityLocation) {
         lastAction = { onCitySelected(city) }
         searchJob?.cancel()
-        viewModelScope.launch {
-            _uiState.value = WeatherPlanUiState.Loading
-            repository.getDailyForecast(city.latitude, city.longitude)
-                .onSuccess { days ->
-                    _uiState.value = WeatherPlanUiState.Rankings(city, ActivityRanker.rank(days))
-                }
-                .onFailure {
-                    _uiState.value =
-                        WeatherPlanUiState.Error(R.string.error_load_forecast)
-                }
-        }
+        _uiState.value = WeatherPlanUiState.Loading
+        viewModelScope.launch { loadForecast(city) }
+    }
+
+    fun onRefresh() {
+        val current = _uiState.value as? WeatherPlanUiState.Rankings ?: return
+        _uiState.value = current.copy(isRefreshing = true)
+        viewModelScope.launch { loadForecast(current.city) }
+    }
+
+    private suspend fun loadForecast(city: CityLocation) {
+        repository.getDailyForecast(city.latitude, city.longitude)
+            .onSuccess { days -> _uiState.value = WeatherPlanUiState.Rankings(city, ActivityRanker.rank(days)) }
+            .onFailure { _uiState.value = WeatherPlanUiState.Error(R.string.error_load_forecast) }
     }
 }

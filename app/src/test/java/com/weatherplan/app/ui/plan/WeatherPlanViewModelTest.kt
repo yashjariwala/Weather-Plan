@@ -14,6 +14,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -118,5 +119,27 @@ class WeatherPlanViewModelTest {
         repository.forecastResult = Result.success(emptyList())
         viewModel.onRetry()
         assertTrue(viewModel.uiState.value is WeatherPlanUiState.Rankings)
+    }
+
+    @Test
+    fun `refresh reloads rankings for the same city`() {
+        val sunnyDay = WeatherData("2026-12-10", 0, 22.0, 15.0, 0.0, 0.0, 10.0)
+        repository.forecastResult = Result.success(listOf(sunnyDay))
+        viewModel.onCitySelected(mumbai)
+
+        val snowyDay = WeatherData("2026-12-10", 71, -5.0, -10.0, 0.0, 5.0, 10.0)
+        repository.forecastResult = Result.success(listOf(snowyDay))
+        viewModel.onRefresh()
+
+        val state = viewModel.uiState.value as WeatherPlanUiState.Rankings
+        assertEquals(mumbai, state.city)
+        assertEquals(Activity.SKIING, state.rankings.first().activity)
+        assertFalse(state.isRefreshing)
+    }
+
+    @Test
+    fun `refresh does nothing when no rankings are shown`() {
+        viewModel.onRefresh()
+        assertEquals(WeatherPlanUiState.Idle, viewModel.uiState.value)
     }
 }
