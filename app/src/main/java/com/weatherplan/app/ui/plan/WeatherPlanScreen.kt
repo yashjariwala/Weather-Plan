@@ -1,5 +1,6 @@
 package com.weatherplan.app.ui.plan
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -27,6 +28,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -54,7 +56,7 @@ fun WeatherPlanScreen(
                 query = it
                 onQueryChanged(it)
             },
-            label = { Text("City") },
+            label = { Text(stringResource(R.string.search_label)) },
             trailingIcon = {
                 if (query.isNotEmpty()) {
                     IconButton(onClick = {
@@ -63,7 +65,7 @@ fun WeatherPlanScreen(
                     }) {
                         Icon(
                             painter = painterResource(R.drawable.ic_clear),
-                            contentDescription = "Clear search"
+                            contentDescription = stringResource(R.string.search_clear)
                         )
                     }
                 }
@@ -76,13 +78,13 @@ fun WeatherPlanScreen(
         Spacer(Modifier.height(16.dp))
 
         when (state) {
-            WeatherPlanUiState.Idle -> Text("Search for a city to plan your week")
+            WeatherPlanUiState.Idle -> Text(stringResource(R.string.search_hint))
             WeatherPlanUiState.Loading -> CircularProgressIndicator()
             is WeatherPlanUiState.CityResults -> CityList(state.cities, onCitySelected)
             is WeatherPlanUiState.Error -> Column {
                 Text(state.message)
                 Spacer(Modifier.height(8.dp))
-                Button(onClick = onRetry) { Text("Retry") }
+                Button(onClick = onRetry) { Text(stringResource(R.string.retry)) }
             }
             is WeatherPlanUiState.Rankings -> RankingList(state.city, state.rankings)
         }
@@ -92,14 +94,19 @@ fun WeatherPlanScreen(
 @Composable
 private fun RankingList(city: CityLocation, rankings: List<ActivityRanking>) {
     Column {
-        Text("Next 7 days in ${city.name}", style = MaterialTheme.typography.titleMedium)
+        Text(stringResource(R.string.rankings_title, city.name), style = MaterialTheme.typography.titleMedium)
         LazyColumn {
             itemsIndexed(rankings, key = { _, ranking -> ranking.activity }) { index, ranking ->
                 ListItem(
-                    headlineContent = { Text("${index + 1}. ${ranking.activity.label()}") },
+                    headlineContent = {
+                        Text(stringResource(R.string.ranking_position, index + 1, stringResource(ranking.activity.labelRes())))
+                    },
                     supportingContent = {
                         Column {
-                            Text(ranking.bestDate?.let { "Best day: $it" } ?: "No forecast data")
+                            Text(
+                                ranking.bestDate?.let { stringResource(R.string.best_day, it) }
+                                    ?: stringResource(R.string.no_forecast_data)
+                            )
                             Spacer(Modifier.height(4.dp))
                             LinearProgressIndicator(
                                 progress = { ranking.score / 100f },
@@ -107,18 +114,19 @@ private fun RankingList(city: CityLocation, rankings: List<ActivityRanking>) {
                             )
                         }
                     },
-                    trailingContent = { Text("${ranking.score}/100") }
+                    trailingContent = { Text(stringResource(R.string.score_out_of_100, ranking.score)) }
                 )
             }
         }
     }
 }
 
-private fun Activity.label(): String = when (this) {
-    Activity.SKIING -> "Skiing"
-    Activity.SURFING -> "Surfing"
-    Activity.OUTDOOR_SIGHTSEEING -> "Outdoor sightseeing"
-    Activity.INDOOR_SIGHTSEEING -> "Indoor sightseeing"
+@StringRes
+private fun Activity.labelRes(): Int = when (this) {
+    Activity.SKIING -> R.string.activity_skiing
+    Activity.SURFING -> R.string.activity_surfing
+    Activity.OUTDOOR_SIGHTSEEING -> R.string.activity_outdoor_sightseeing
+    Activity.INDOOR_SIGHTSEEING -> R.string.activity_indoor_sightseeing
 }
 
 @Composable
@@ -127,7 +135,7 @@ private fun CityList(
     onCitySelected: (CityLocation) -> Unit
 ){
    if (cities.isEmpty()){
-       Text("No cities found. Try another name.")
+       Text(stringResource(R.string.no_cities_found))
        return
    }
     LazyColumn {

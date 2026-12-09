@@ -1,3 +1,23 @@
 <resources>
     <string name="app_name">Weather Plan</string>
+
+    <!-- Search -->
+    <string name="search_label">City</string>
+    <string name="search_clear">Clear search</string>
+    <string name="search_hint">Search for a city to plan your week</string>
+    <string name="no_cities_found">No cities found. Try another name.</string>
+    <string name="retry">Retry</string>
+
+    <!-- Rankings -->
+    <string name="rankings_title">Next 7 days in %1$s</string>
+    <string name="ranking_position">%1$d. %2$s</string>
+    <string name="best_day">Best day: %1$s</string>
+    <string name="no_forecast_data">No forecast data</string>
+    <string name="score_out_of_100">%1$d/100</string>
+
+    <!-- Activities -->
+    <string name="activity_skiing">Skiing</string>
+    <string name="activity_surfing">Surfing</string>
+    <string name="activity_outdoor_sightseeing">Outdoor sightseeing</string>
+    <string name="activity_indoor_sightseeing">Indoor sightseeing</string>
 </resources>
