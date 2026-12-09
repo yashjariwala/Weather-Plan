@@ -1,6 +1,7 @@
 package com.weatherplan.app.domain.ranking
 
 import com.weatherplan.app.domain.model.Activity
+import com.weatherplan.app.domain.model.ScoreReason
 import com.weatherplan.app.domain.model.WeatherData
 
 import org.junit.Assert.assertEquals
@@ -113,15 +114,15 @@ class ActivityRankerTest {
     }
 
     @Test
-    fun `perfect outdoor day still gives indoor the minimum 40`() {
-        // outdoor 100 → 100 - 100 = 0 → raised to the floor of 40
-        assertEquals(40, ActivityRanker.indoorSightseeingScore(day(tempMax = 22.0, rain = 0.0, wind = 10.0, code = 0)))
+    fun `perfect outdoor day gives indoor its minimum 20`() {
+        // outdoor 100 → 20 + 0.6 × 0 = 20
+        assertEquals(20, ActivityRanker.indoorSightseeingScore(day(tempMax = 22.0, rain = 0.0, wind = 10.0, code = 0)))
     }
 
     @Test
-    fun `stormy day makes indoor the best choice`() {
-        // temp 5 → 0, rain 20 → 0, wind 50 → 0, code 95 (thunderstorm) → 0 → outdoor 0 → indoor 100
-        assertEquals(100, ActivityRanker.indoorSightseeingScore(day(tempMax = 5.0, rain = 20.0, wind = 50.0, code = 95)))
+    fun `stormy day makes indoor the best choice, capped at 80`() {
+        // temp 5 → 0, rain 20 → 0, wind 50 → 0, code 95 (thunderstorm) → 0 → outdoor 0 → indoor 20 + 60 = 80
+        assertEquals(80, ActivityRanker.indoorSightseeingScore(day(tempMax = 5.0, rain = 20.0, wind = 50.0, code = 95)))
     }
 
     @Test
@@ -154,13 +155,13 @@ class ActivityRankerTest {
 
     @Test
     fun `days with missing data are skipped, not scored as bad weather`() {
-        val sunny = day(tempMax = 22.0, rain = 0.0, wind = 10.0, code = 0)   // outdoor 100, indoor 40
-        val noData = day()                                                    // would be indoor 100 if scored
+        val sunny = day(tempMax = 22.0, rain = 0.0, wind = 10.0, code = 0)   // outdoor 100, indoor 20
+        val noData = day()                                                    // would be indoor 80 if scored
 
         val result = ActivityRanker.rank(listOf(sunny, noData, noData))
 
         assertEquals(Activity.OUTDOOR_SIGHTSEEING, result.first().activity)
-        assertEquals(40, result.first { it.activity == Activity.INDOOR_SIGHTSEEING }.score)
+        assertEquals(20, result.first { it.activity == Activity.INDOOR_SIGHTSEEING }.score)
     }
 
     @Test
@@ -171,14 +172,14 @@ class ActivityRankerTest {
 
     @Test
     fun `unhealthy air lowers outdoor and raises indoor sightseeing`() {
-        // perfect weather (100) but AQI 160 → -40 → outdoor 60, indoor 100 - 60 = 40
+        // perfect weather (100) but AQI 160 → -40 → outdoor 60
         val smoggy = day(tempMax = 22.0, rain = 0.0, wind = 10.0, code = 0, aqi = 160)
         assertEquals(60, ActivityRanker.outdoorSightseeingScore(smoggy))
 
-        // mediocre day: rain 0 → +30, code 3 → +10 = 40, AQI 160 → -40 → 0 → indoor 100
+        // grey day: 10° → +10, rain 0 → +30, code 3 → +10 = 50, AQI 160 → -40 → 10 → indoor 20 + 54 = 74
         val greySmoggy = day(tempMax = 10.0, rain = 0.0, wind = 30.0, code = 3, aqi = 160)
-        assertEquals(0, ActivityRanker.outdoorSightseeingScore(greySmoggy))
-        assertEquals(100, ActivityRanker.indoorSightseeingScore(greySmoggy))
+        assertEquals(10, ActivityRanker.outdoorSightseeingScore(greySmoggy))
+        assertEquals(74, ActivityRanker.indoorSightseeingScore(greySmoggy))
     }
 
     @Test
@@ -199,5 +200,70 @@ class ActivityRankerTest {
         val surfing = ActivityRanker.rank(days).first { it.activity == Activity.SURFING }
         assertEquals(0, surfing.score)
         assertEquals(null, surfing.bestDate)
+    }
+
+    @Test
+    fun `temperature is graded, with no cliff at 15 degrees`() {
+        fun outdoorAt(temp: Double) = ActivityRanker.outdoorSightseeingScore(day(tempMax = temp, rain = 0.0, wind = 10.0, code = 0))
+        assertEquals(outdoorAt(14.9), outdoorAt(15.0))   // used to differ by 40 points
+        assertEquals(100, outdoorAt(22.0))               // ideal
+        assertEquals(85, outdoorAt(12.0))                // cool
+        assertEquals(70, outdoorAt(8.0))                 // cold but doable
+        assertEquals(60, outdoorAt(-5.0))                // freezing
+    }
+
+    @Test
+    fun `a dry, calm, cool winter week favours outdoor over indoor`() {
+        // Like London in December: 10–12°, light drizzle at most, light wind
+        val week = listOf(12.0, 11.0, 10.0, 12.0, 11.0).mapIndexed { i, temp ->
+            day(tempMax = temp, rain = if (i % 2 == 0) 0.2 else 2.0, wind = 18.0, code = 3).copy(date = "2026-12-1$i")
+        }
+        val ranking = ActivityRanker.rank(week)
+        assertTrue(ranking.indexOfFirst { it.activity == Activity.OUTDOOR_SIGHTSEEING } <
+            ranking.indexOfFirst { it.activity == Activity.INDOOR_SIGHTSEEING })
+    }
+
+    @Test
+    fun `a wet, windy week favours indoor over outdoor`() {
+        val week = (0..4).map { i -> day(tempMax = 9.0, rain = 12.0, wind = 40.0, code = 63).copy(date = "2026-12-1$i") }
+        assertEquals(Activity.INDOOR_SIGHTSEEING, ActivityRanker.rank(week).first().activity)
+    }
+
+    @Test
+    fun `reasons explain a skiing day, strongest factor first`() {
+        val day = day(tempMax = -4.0, wind = 12.0, depth = 0.6, snow = 0.0)
+        assertEquals(
+            listOf(ScoreReason.SNOW_COVER, ScoreReason.COLD, ScoreReason.LOW_WIND),
+            ActivityRanker.reasons(Activity.SKIING, day)
+        )
+    }
+
+    @Test
+    fun `reasons are capped at three`() {
+        val perfect = day(tempMax = 22.0, rain = 0.0, wind = 10.0, code = 0, aqi = 20)
+        assertEquals(
+            listOf(ScoreReason.PLEASANT_TEMPERATURE, ScoreReason.DRY, ScoreReason.LOW_WIND),
+            ActivityRanker.reasons(Activity.OUTDOOR_SIGHTSEEING, perfect)
+        )
+    }
+
+    @Test
+    fun `indoor reasons are the bad weather outside`() {
+        val stormy = day(tempMax = 9.0, rain = 20.0, wind = 50.0, code = 95)
+        assertEquals(
+            listOf(ScoreReason.HEAVY_RAIN, ScoreReason.STRONG_WIND),
+            ActivityRanker.reasons(Activity.INDOOR_SIGHTSEEING, stormy)
+        )
+    }
+
+    @Test
+    fun `surfing with no wave data all week is marked as missing data, not bad conditions`() {
+        val noWaves = listOf(day(tempMax = 22.0, rain = 0.0, wind = 10.0, code = 0))
+        val surfing = ActivityRanker.rank(noWaves).first { it.activity == Activity.SURFING }
+        assertEquals(0, surfing.score)
+        assertEquals(false, surfing.hasData)
+
+        val flat = listOf(day(tempMax = 22.0, rain = 0.0, wind = 10.0, code = 0, waves = 0.2))
+        assertEquals(true, ActivityRanker.rank(flat).first { it.activity == Activity.SURFING }.hasData)
     }
 }

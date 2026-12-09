@@ -2,8 +2,9 @@ package com.weatherplan.app.domain.ranking
 
 import com.weatherplan.app.domain.model.Activity
 import com.weatherplan.app.domain.model.ActivityRanking
+import com.weatherplan.app.domain.model.ScoreReason
 import com.weatherplan.app.domain.model.WeatherData
-import kotlin.math.max
+import kotlin.math.roundToInt
 
 object ActivityRanker {
     /**
@@ -58,8 +59,14 @@ object ActivityRanker {
 
     fun outdoorSightseeingScore(day: WeatherData): Int {
         var points = 0
-        val temp = day.temperatureMax
-        if (temp != null && temp in 15.0..28.0) points += 40
+        // Graded, not a cliff: a dry, calm 12° day is still a good sightseeing day.
+        points += when (day.temperatureMax) {
+            null -> 0
+            in 18.0..26.0 -> 40                                  // ideal
+            in 12.0..30.0 -> 25                                  // cool or warm
+            in 6.0..34.0 -> 10                                   // cold or hot, but doable
+            else -> 0
+        }
         val rain = day.precipitationSum
         if (rain != null) {
             points += when {
@@ -84,7 +91,54 @@ object ActivityRanker {
         return points.coerceAtLeast(0)
     }
 
-    fun indoorSightseeingScore(day: WeatherData): Int = max(40,(100-outdoorSightseeingScore(day)))
+    /**
+     * Indoors is the bad-weather plan: it wins only when outdoors is genuinely poor (outdoor < 50)
+     * and is capped at 80, because a museum is never the *best* use of the weather.
+     * Range 20..80.
+     */
+    fun indoorSightseeingScore(day: WeatherData): Int =
+        20 + (0.6 * (100 - outdoorSightseeingScore(day))).roundToInt()
+
+    /**
+     * Why a day scores well for an activity, strongest factor first, at most three.
+     * Mirrors the scoring rules above, so the explanation can't drift from the score.
+     */
+    fun reasons(activity: Activity, day: WeatherData): List<ScoreReason> {
+        val t = day.temperatureMax
+        val rain = day.precipitationSum
+        val wind = day.windSpeedMax
+        val factors = when (activity) {
+            Activity.SKIING -> listOf(
+                ((day.snowDepthMax ?: 0.0) >= 0.2) to ScoreReason.SNOW_COVER,
+                ((day.snowFallSum ?: 0.0) >= 1.0) to ScoreReason.FRESH_SNOW,
+                (t != null && t <= 0) to ScoreReason.COLD,
+                (wind != null && wind < 30) to ScoreReason.LOW_WIND
+            )
+            Activity.SURFING -> listOf(
+                (day.waveHeightMax?.let { it in 1.0..2.5 } == true) to ScoreReason.GOOD_WAVES,
+                (day.waveHeightMax?.let { it in 0.5..4.0 && it !in 1.0..2.5 } == true) to ScoreReason.SURFABLE_WAVES,
+                (wind != null && wind < 20) to ScoreReason.LOW_WIND,
+                (rain != null && rain < 2) to ScoreReason.DRY,
+                (t != null && t >= 18) to ScoreReason.WARM
+            )
+            Activity.OUTDOOR_SIGHTSEEING -> listOf(
+                (t != null && t in 12.0..30.0) to ScoreReason.PLEASANT_TEMPERATURE,
+                (rain != null && rain < 1) to ScoreReason.DRY,
+                (wind != null && wind < 25) to ScoreReason.LOW_WIND,
+                (day.weatherCode?.let { it in 0..3 } == true) to ScoreReason.CLEAR_SKIES,
+                (day.airQualityMax?.let { it <= 50 } == true) to ScoreReason.CLEAN_AIR
+            )
+            // Indoors wins because outdoors is poor, so its reasons are the outdoor failures.
+            Activity.INDOOR_SIGHTSEEING -> listOf(
+                (rain != null && rain >= 5) to ScoreReason.HEAVY_RAIN,
+                (rain != null && rain >= 1 && rain < 5) to ScoreReason.RAIN,
+                (wind != null && wind >= 25) to ScoreReason.STRONG_WIND,
+                (t != null && t !in 6.0..34.0) to ScoreReason.HARSH_TEMPERATURE,
+                (day.airQualityMax?.let { it > 100 } == true) to ScoreReason.POOR_AIR
+            )
+        }
+        return factors.filter { it.first }.map { it.second }.take(3)
+    }
 
     fun scoreDay(activity: Activity,day: WeatherData): Int = when (activity){
         Activity.SKIING -> skiingScore(day)
@@ -106,7 +160,12 @@ object ActivityRanker {
                 activity = activity,
                 score = if (scored.isEmpty()) 0 else scored.sumOf { it.second } / scored.size,
                 // A day scoring 0 isn't a "best day" for anything, so don't name one.
-                bestDate = scored.maxByOrNull { it.second }?.takeIf { it.second > 0 }?.first?.date
+                bestDate = scored.maxByOrNull { it.second }?.takeIf { it.second > 0 }?.first?.date,
+                hasData = when (activity) {
+                    // Without wave data surfing always scores 0: that's "unknown", not "bad".
+                    Activity.SURFING -> usableDays.any { it.waveHeightMax != null }
+                    else -> true
+                }
             )
         }.sortedByDescending { it.score }
     }
