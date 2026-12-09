@@ -86,6 +86,7 @@ class WeatherPlanViewModelTest {
         assertEquals(mumbai, state.city)
         assertEquals(4, state.rankings.size)
         assertEquals(Activity.SKIING, state.rankings.first().activity)
+        assertEquals(listOf(snowyDay), state.days)
     }
 
     @Test

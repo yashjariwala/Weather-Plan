@@ -8,4 +8,6 @@ data class WeatherData(
     val precipitationSum : Double?,
     val snowFallSum : Double?,
     val windSpeedMax: Double?
-)
+) {
+    val condition: WeatherCondition get() = WeatherCondition.fromCode(weatherCode)
+}
