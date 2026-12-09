@@ -10,7 +10,7 @@ class WeatherPlanApp : Application()  {
 
     override fun onCreate() {
         super.onCreate()
-        container = AppContainer()
+        container = AppContainer(cacheDir)
     }
 
 }

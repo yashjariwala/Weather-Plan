@@ -1,5 +1,6 @@
 package com.weatherplan.app.di
 
+import com.weatherplan.app.data.local.ForecastCache
 import com.weatherplan.app.data.remote.api.ForecastApi
 import com.weatherplan.app.data.remote.api.GeoLocationApi
 import com.weatherplan.app.data.repository.WeatherRepositoryImpl
@@ -10,9 +11,10 @@ import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
 import retrofit2.Retrofit
 import retrofit2.converter.kotlinx.serialization.asConverterFactory
+import java.io.File
 import java.util.concurrent.TimeUnit
 
-class AppContainer {
+class AppContainer(cacheDir: File) {
 
     private val json = Json {
         ignoreUnknownKeys = true // Ignore extra fields
@@ -57,7 +59,7 @@ class AppContainer {
     }
 
     val weatherRepository: WeatherRepository by lazy {
-        WeatherRepositoryImpl(geoLocationApi, forecastApi)
+        WeatherRepositoryImpl(geoLocationApi, forecastApi, ForecastCache(cacheDir, json))
     }
 
 }

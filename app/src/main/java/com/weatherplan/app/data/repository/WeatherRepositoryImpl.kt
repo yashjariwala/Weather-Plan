@@ -1,5 +1,6 @@
 package com.weatherplan.app.data.repository
 
+import com.weatherplan.app.data.local.ForecastCache
 import com.weatherplan.app.data.mapper.toDailyWeatherList
 import com.weatherplan.app.data.mapper.toDomainLocations
 import com.weatherplan.app.data.remote.api.ForecastApi
@@ -11,7 +12,8 @@ import kotlin.coroutines.cancellation.CancellationException
 
 class WeatherRepositoryImpl(
     private val geoLocationApi: GeoLocationApi,
-    private val forecastApi: ForecastApi
+    private val forecastApi: ForecastApi,
+    private val forecastCache: ForecastCache
 ) : WeatherRepository {
     override suspend fun searchCities(query: String): Result<List<CityLocation>> {
         val trimmed = query.trim()
@@ -31,17 +33,19 @@ class WeatherRepositoryImpl(
         timeZone: String
     ): Result<List<WeatherData>> {
         return try {
-            Result.success(
-                forecastApi.getDailyForecast(
-                    latitude = latitude,
-                    longitude = longitude,
-                    timezone = timeZone
-                ).toDailyWeatherList()
+            val response = forecastApi.getDailyForecast(
+                latitude = latitude,
+                longitude = longitude,
+                timezone = timeZone
             )
+            forecastCache.save(latitude, longitude, response)
+            Result.success(response.toDailyWeatherList())
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Result.failure(e)
+            // Offline or API down: fall back to the last saved forecast for this place.
+            val cached = forecastCache.load(latitude, longitude)
+            if (cached != null) Result.success(cached.toDailyWeatherList()) else Result.failure(e)
         }
 
     }
