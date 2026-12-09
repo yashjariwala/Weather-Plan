@@ -24,5 +24,6 @@
     <!-- Errors -->
     <string name="error_no_connection">No internet connection. Check your connection and try again.</string>
     <string name="error_server">The weather service isn\'t responding right now. Please try again shortly.</string>
+    <string name="error_no_forecast">No forecast is available for this place right now. Please try again later.</string>
     <string name="error_generic">Something went wrong. Please try again.</string>
 </resources>

@@ -100,7 +100,7 @@ class ActivityRankerTest {
 
     @Test
     fun `snowy week ranks skiing first`() {
-        val snowyDay = day(tempMax = -5.0, snow = 5.0, wind = 10.0)
+        val snowyDay = day(tempMax = -5.0, rain = 0.0, snow = 5.0, wind = 10.0)
 
         val result = ActivityRanker.rank(listOf(snowyDay, snowyDay, snowyDay))
 
@@ -109,12 +109,29 @@ class ActivityRankerTest {
 
     @Test
     fun `score is the average and best date is the highest scoring day`() {
-        val perfect = day(tempMax = -5.0, snow = 5.0, wind = 10.0).copy(date = "2026-12-10") // skiing 100
-        val warm = day(tempMax = 30.0, snow = 0.0, wind = 10.0).copy(date = "2026-12-11")    // skiing 20
+        val perfect = day(tempMax = -5.0, rain = 0.0, snow = 5.0, wind = 10.0).copy(date = "2026-12-10") // skiing 100
+        val warm = day(tempMax = 30.0, rain = 0.0, snow = 0.0, wind = 10.0).copy(date = "2026-12-11")    // skiing 20
 
         val skiing = ActivityRanker.rank(listOf(perfect, warm)).first { it.activity == Activity.SKIING }
 
         assertEquals(60, skiing.score)            // (100 + 20) / 2
         assertEquals("2026-12-10", skiing.bestDate)
+    }
+
+    @Test
+    fun `days with missing data are skipped, not scored as bad weather`() {
+        val sunny = day(tempMax = 22.0, rain = 0.0, wind = 10.0, code = 0)   // outdoor 100, indoor 40
+        val noData = day()                                                    // would be indoor 100 if scored
+
+        val result = ActivityRanker.rank(listOf(sunny, noData, noData))
+
+        assertEquals(Activity.OUTDOOR_SIGHTSEEING, result.first().activity)
+        assertEquals(40, result.first { it.activity == Activity.INDOOR_SIGHTSEEING }.score)
+    }
+
+    @Test
+    fun `forecast with only incomplete days ranks nothing`() {
+        val result = ActivityRanker.rank(listOf(day(tempMax = 20.0), day(wind = 10.0)))
+        assertTrue(result.all { it.score == 0 && it.bestDate == null })
     }
 }

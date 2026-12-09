@@ -10,4 +10,8 @@ data class WeatherData(
     val windSpeedMax: Double?
 ) {
     val condition: WeatherCondition get() = WeatherCondition.fromCode(weatherCode)
+
+    /** Every activity score needs these; a day missing one can't be scored fairly. */
+    val isComplete: Boolean
+        get() = temperatureMax != null && precipitationSum != null && windSpeedMax != null
 }

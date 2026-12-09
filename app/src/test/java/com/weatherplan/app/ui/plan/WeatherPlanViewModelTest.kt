@@ -126,7 +126,7 @@ class WeatherPlanViewModelTest {
     fun `retry after forecast failure loads rankings`() {
         repository.forecastResult = Result.failure(DataError.NoConnection(IOException()))
         viewModel.onCitySelected(mumbai)
-        repository.forecastResult = Result.success(emptyList())
+        repository.forecastResult = Result.success(listOf(WeatherData("2026-12-10", 0, 22.0, 15.0, 0.0, 0.0, 10.0)))
         viewModel.onRetry()
         assertTrue(viewModel.uiState.value is WeatherPlanUiState.Rankings)
     }
@@ -169,6 +169,7 @@ class WeatherPlanViewModelTest {
 
     @Test
     fun `late reply for a previous city does not overwrite the newer city`() {
+        repository.forecastResult = Result.success(listOf(WeatherData("2026-12-10", 0, 22.0, 15.0, 0.0, 0.0, 10.0)))
         val zermattReply = CompletableDeferred<Unit>()
         repository.forecastGate = zermattReply
         viewModel.onCitySelected(zermatt)          // waits for its reply
@@ -194,5 +195,20 @@ class WeatherPlanViewModelTest {
         forecastReply.complete(Unit)
 
         assertEquals(WeatherPlanUiState.CityResults(listOf(mumbai)), viewModel.uiState.value)
+    }
+
+    @Test
+    fun `forecast with no usable days shows no forecast error`() {
+        val emptyDay = WeatherData("2026-12-10", null, null, null, null, null, null)
+        repository.forecastResult = Result.success(listOf(emptyDay))
+        viewModel.onCitySelected(mumbai)
+        assertEquals(WeatherPlanUiState.Error(R.string.error_no_forecast), viewModel.uiState.value)
+    }
+
+    @Test
+    fun `empty forecast shows no forecast error`() {
+        repository.forecastResult = Result.success(emptyList())
+        viewModel.onCitySelected(mumbai)
+        assertEquals(WeatherPlanUiState.Error(R.string.error_no_forecast), viewModel.uiState.value)
     }
 }

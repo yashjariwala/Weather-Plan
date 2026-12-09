@@ -74,7 +74,13 @@ class WeatherPlanViewModel(private val repository: WeatherRepository) : ViewMode
 
     private suspend fun loadForecast(city: CityLocation) {
         repository.getDailyForecast(city.latitude, city.longitude)
-            .onSuccess { days -> _uiState.value = WeatherPlanUiState.Rankings(city, ActivityRanker.rank(days), days) }
+            .onSuccess { days ->
+                _uiState.value = if (days.none { it.isComplete }) {
+                    WeatherPlanUiState.Error(R.string.error_no_forecast)   // nothing we can rank honestly
+                } else {
+                    WeatherPlanUiState.Rankings(city, ActivityRanker.rank(days), days)
+                }
+            }
             .onFailure { _uiState.value = WeatherPlanUiState.Error(it.toMessageRes()) }
     }
 

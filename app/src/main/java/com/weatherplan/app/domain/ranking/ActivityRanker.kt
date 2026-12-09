@@ -62,13 +62,20 @@ object ActivityRanker {
         Activity.INDOOR_SIGHTSEEING -> indoorSightseeingScore(day)
     }
 
-    fun rank(days: List<WeatherData>): List<ActivityRanking> =
-        Activity.entries.map { activity ->
-            val scored = days.map { day -> day to scoreDay(activity, day) }
+    /**
+     * Ranks activities over the days that have complete data. Incomplete days are
+     * skipped rather than scored as 0, which would otherwise look like terrible
+     * weather and wrongly push indoor sightseeing to the top.
+     */
+    fun rank(days: List<WeatherData>): List<ActivityRanking> {
+        val usableDays = days.filter { it.isComplete }
+        return Activity.entries.map { activity ->
+            val scored = usableDays.map { day -> day to scoreDay(activity, day) }
             ActivityRanking(
                 activity = activity,
                 score = if (scored.isEmpty()) 0 else scored.sumOf { it.second } / scored.size,
                 bestDate = scored.maxByOrNull { it.second }?.first?.date
             )
         }.sortedByDescending { it.score }
+    }
 }
