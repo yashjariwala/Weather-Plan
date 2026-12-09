@@ -7,7 +7,8 @@ data class WeatherData(
     val temperatureMin : Double?,
     val precipitationSum : Double?,
     val snowFallSum : Double?,
-    val windSpeedMax: Double?
+    val windSpeedMax: Double?,
+    val waveHeightMax: Double? = null   // metres; null inland or when unknown
 ) {
     val condition: WeatherCondition get() = WeatherCondition.fromCode(weatherCode)
 

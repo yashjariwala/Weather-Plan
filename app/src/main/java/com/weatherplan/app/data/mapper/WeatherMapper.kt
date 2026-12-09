@@ -2,6 +2,7 @@ package com.weatherplan.app.data.mapper
 
 import com.weatherplan.app.data.remote.dto.DailyForecastDto
 import com.weatherplan.app.data.remote.dto.ForecastResponseDto
+import com.weatherplan.app.data.remote.dto.MarineResponseDto
 import com.weatherplan.app.domain.model.WeatherData
 
 fun ForecastResponseDto.toDailyWeatherList(): List<WeatherData> {
@@ -23,4 +24,13 @@ fun DailyForecastDto.toDailyWeatherList(): List<WeatherData>{
             windSpeedMax = windSpeedMax?.getOrNull(index)
         )
     }
+}
+
+/** Adds each day's max wave height, matched by date. Days without marine data keep `null`. */
+fun List<WeatherData>.withWaves(marine: MarineResponseDto?): List<WeatherData> {
+    val daily = marine?.daily ?: return this
+    val wavesByDate = daily.time.orEmpty()
+        .zip(daily.waveHeightMax.orEmpty())
+        .toMap()
+    return map { day -> day.copy(waveHeightMax = wavesByDate[day.date]) }
 }

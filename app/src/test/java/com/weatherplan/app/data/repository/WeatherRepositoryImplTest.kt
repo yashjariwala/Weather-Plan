@@ -3,10 +3,13 @@ package com.weatherplan.app.data.repository
 import com.weatherplan.app.data.local.ForecastCache
 import com.weatherplan.app.data.remote.api.ForecastApi
 import com.weatherplan.app.data.remote.api.GeoLocationApi
+import com.weatherplan.app.data.remote.api.MarineApi
 import com.weatherplan.app.data.remote.dto.CityResultDto
 import com.weatherplan.app.data.remote.dto.DailyForecastDto
 import com.weatherplan.app.data.remote.dto.ForecastResponseDto
 import com.weatherplan.app.data.remote.dto.GeoLocationResponseDto
+import com.weatherplan.app.data.remote.dto.MarineDailyDto
+import com.weatherplan.app.data.remote.dto.MarineResponseDto
 import com.weatherplan.app.domain.model.DataError
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
@@ -53,6 +56,22 @@ private class FakeForecastApi : ForecastApi {
     }
 }
 
+private class FakeMarineApi : MarineApi {
+    var response = MarineResponseDto()
+    var error: Exception? = null
+
+    override suspend fun getDailyWaves(
+        latitude: Double,
+        longitude: Double,
+        daily: String,
+        timezone: String,
+        forecastDays: Int
+    ): MarineResponseDto {
+        error?.let { throw it }
+        return response
+    }
+}
+
 class WeatherRepositoryImplTest {
 
     @get:Rule
@@ -60,8 +79,9 @@ class WeatherRepositoryImplTest {
 
     private val geoApi = FakeGeoLocationApi()
     private val forecastApi = FakeForecastApi()
+    private val marineApi = FakeMarineApi()
     private val repository by lazy {
-        WeatherRepositoryImpl(geoApi, forecastApi, ForecastCache(tempFolder.root, Json), now = { DEC_10_NOON_UTC })
+        WeatherRepositoryImpl(geoApi, forecastApi, marineApi, ForecastCache(tempFolder.root, Json), now = { DEC_10_NOON_UTC })
     }
 
     private companion object {
@@ -162,5 +182,28 @@ class WeatherRepositoryImplTest {
         geoApi.error = IllegalStateException("boom")
         val result = repository.searchCities("Mumbai")
         assertTrue(result.exceptionOrNull() is DataError.Unknown)
+    }
+
+    @Test
+    fun `wave heights are merged into forecast days by date`() = runTest {
+        forecastApi.response = forecastFor("2026-12-10", "2026-12-11")
+        marineApi.response = MarineResponseDto(
+            MarineDailyDto(time = listOf("2026-12-10", "2026-12-11"), waveHeightMax = listOf(1.5, null))
+        )
+
+        val days = repository.getDailyForecast(46.02, 7.75).getOrThrow().days
+
+        assertEquals(listOf(1.5, null), days.map { it.waveHeightMax })
+    }
+
+    @Test
+    fun `marine API failure still returns the forecast without waves`() = runTest {
+        forecastApi.response = forecastFor("2026-12-10")
+        marineApi.error = java.io.IOException("Marine API down")
+
+        val days = repository.getDailyForecast(46.02, 7.75).getOrThrow().days
+
+        assertEquals(1, days.size)
+        assertEquals(null, days.single().waveHeightMax)
     }
 }
