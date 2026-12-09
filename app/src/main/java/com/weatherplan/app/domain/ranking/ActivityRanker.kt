@@ -6,31 +6,53 @@ import com.weatherplan.app.domain.model.WeatherData
 import kotlin.math.max
 
 object ActivityRanker {
+    /**
+     * Snow already on the ground is what makes skiing possible, so it carries the most
+     * weight. Known-bare ground scores 0 however cold it is. Unknown depth is neutral.
+     */
     fun skiingScore(day: WeatherData): Int {
+        val depth = day.snowDepthMax
+        if (depth != null && depth < 0.05) return 0          // nothing to ski on
         var points = 0
+        if (depth != null) {
+            points += when {
+                depth >= 0.5 -> 40
+                depth >= 0.2 -> 25
+                else -> 10
+            }
+        }
+        val snow = day.snowFallSum                               // fresh snow, cm
+        if (snow != null) points += (snow * 4).toInt().coerceAtMost(20)
         val temp = day.temperatureMax
         if (temp != null) {
             points += when {
-                temp <= 0 -> 40
-                temp <= 5 -> 20
+                temp <= 0 -> 20
+                temp <= 5 -> 10
                 else -> 0
             }
         }
-        val snow = day.snowFallSum
-        if (snow != null) points += (snow * 10).toInt().coerceAtMost(40)
         val wind = day.windSpeedMax
         if (wind != null && wind < 30) points += 20
         return points
     }
 
+    /**
+     * Waves are what make surfing possible. No wave data means inland (or unknown),
+     * and we don't recommend surfing without knowing the sea.
+     */
     fun surfingScore(day: WeatherData): Int {
-        var points = 0
+        val waves = day.waveHeightMax ?: return 0               // metres
+        var points = when {
+            waves in 1.0..2.5 -> 50                              // ideal for most surfers
+            waves in 0.5..1.0 || waves in 2.5..4.0 -> 25         // small, or big and experts-only
+            else -> 0                                            // flat or dangerous
+        }
         val wind = day.windSpeedMax
-        if (wind != null && wind in 15.0..35.0) points += 40
+        if (wind != null && wind < 20) points += 20              // light wind keeps waves clean
         val rain = day.precipitationSum
-        if (rain != null && rain < 2) points += 30
+        if (rain != null && rain < 2) points += 15
         val temp = day.temperatureMax
-        if (temp != null && temp >= 18) points += 30
+        if (temp != null && temp >= 18) points += 15
         return points
     }
 

@@ -14,7 +14,9 @@ class ActivityRankerTest {
         rain: Double? = null,
         snow: Double? = null,
         wind: Double? = null,
-        code: Int? = null
+        code: Int? = null,
+        waves: Double? = null,
+        depth: Double? = null
     ) = WeatherData(
         date = "2026-12-10",
         weatherCode = code,
@@ -22,17 +24,31 @@ class ActivityRankerTest {
         temperatureMin = null,
         precipitationSum = rain,
         snowFallSum = snow,
-        windSpeedMax = wind
+        windSpeedMax = wind,
+        waveHeightMax = waves,
+        snowDepthMax = depth
     )
 
     @Test
     fun `perfect ski day scores 100`() {
-        assertEquals(100, ActivityRanker.skiingScore(day(tempMax = -5.0, snow = 5.0, wind = 10.0)))
+        // depth 0.6 → +40, fresh snow 5 cm → +20, temp -5 → +20, wind 10 → +20
+        assertEquals(100, ActivityRanker.skiingScore(day(tempMax = -5.0, snow = 5.0, wind = 10.0, depth = 0.6)))
     }
 
     @Test
-    fun `hot day with no snow scores 20 for calm wind only`() {
-        assertEquals(20, ActivityRanker.skiingScore(day(tempMax = 30.0, snow = 0.0, wind = 10.0)))
+    fun `bare ground scores 0 even on a freezing calm day`() {
+        assertEquals(0, ActivityRanker.skiingScore(day(tempMax = -10.0, snow = 0.0, wind = 10.0, depth = 0.0)))
+    }
+
+    @Test
+    fun `unknown snow depth is neutral, not a reason to score 0`() {
+        // no depth points, fresh snow 5 → +20, temp -5 → +20, wind 10 → +20
+        assertEquals(60, ActivityRanker.skiingScore(day(tempMax = -5.0, snow = 5.0, wind = 10.0)))
+    }
+
+    @Test
+    fun `thin snow cover gets partial depth points`() {
+        assertEquals(25, ActivityRanker.skiingScore(day(depth = 0.2)))
     }
 
     @Test
@@ -42,28 +58,40 @@ class ActivityRankerTest {
 
     @Test
     fun `temperature boundary exactly 0 gets full temperature points`() {
-        assertEquals(40, ActivityRanker.skiingScore(day(tempMax = 0.0)))
+        assertEquals(20, ActivityRanker.skiingScore(day(tempMax = 0.0)))
     }
 
     @Test
-    fun `snowfall points are capped at 40`() {
-        assertEquals(40, ActivityRanker.skiingScore(day(snow = 50.0)))
+    fun `temperature boundary exactly 5 gets partial temperature points`() {
+        assertEquals(10, ActivityRanker.skiingScore(day(tempMax = 5.0)))
     }
 
     @Test
-    fun `temperature boundary exactly 5 gets 20 points`() {
-        assertEquals(20, ActivityRanker.skiingScore(day(tempMax = 5.0)))
+    fun `fresh snowfall points are capped at 20`() {
+        assertEquals(20, ActivityRanker.skiingScore(day(snow = 50.0)))
     }
 
     @Test
     fun `perfect surf day scores 100`() {
-        assertEquals(100, ActivityRanker.surfingScore(day(tempMax = 25.0, rain = 0.0, wind = 20.0)))
+        // waves 1.5 m → +50, wind 10 → +20, rain 0 → +15, temp 25 → +15
+        assertEquals(100, ActivityRanker.surfingScore(day(tempMax = 25.0, rain = 0.0, wind = 10.0, waves = 1.5)))
     }
 
     @Test
-    fun `storm wind gets no wind points`() {
-        // wind 50 is outside 15..35 → 0, temp 25 → +30, rain 0 → +30
-        assertEquals(60, ActivityRanker.surfingScore(day(tempMax = 25.0, rain = 0.0, wind = 50.0)))
+    fun `no wave data means inland and scores 0 even on a perfect beach-weather day`() {
+        assertEquals(0, ActivityRanker.surfingScore(day(tempMax = 25.0, rain = 0.0, wind = 10.0)))
+    }
+
+    @Test
+    fun `flat sea gets no wave points`() {
+        // waves 0.2 → 0, wind 10 → +20, rain 0 → +15, temp 25 → +15
+        assertEquals(50, ActivityRanker.surfingScore(day(tempMax = 25.0, rain = 0.0, wind = 10.0, waves = 0.2)))
+    }
+
+    @Test
+    fun `strong wind loses wind points`() {
+        // waves 1.5 → +50, wind 40 → 0, rain 0 → +15, temp 25 → +15
+        assertEquals(80, ActivityRanker.surfingScore(day(tempMax = 25.0, rain = 0.0, wind = 40.0, waves = 1.5)))
     }
 
     @Test
@@ -109,12 +137,12 @@ class ActivityRankerTest {
 
     @Test
     fun `score is the average and best date is the highest scoring day`() {
-        val perfect = day(tempMax = -5.0, rain = 0.0, snow = 5.0, wind = 10.0).copy(date = "2026-12-10") // skiing 100
+        val perfect = day(tempMax = -5.0, rain = 0.0, snow = 5.0, wind = 10.0).copy(date = "2026-12-10") // skiing 60
         val warm = day(tempMax = 30.0, rain = 0.0, snow = 0.0, wind = 10.0).copy(date = "2026-12-11")    // skiing 20
 
         val skiing = ActivityRanker.rank(listOf(perfect, warm)).first { it.activity == Activity.SKIING }
 
-        assertEquals(60, skiing.score)            // (100 + 20) / 2
+        assertEquals(40, skiing.score)            // (60 + 20) / 2
         assertEquals("2026-12-10", skiing.bestDate)
     }
 

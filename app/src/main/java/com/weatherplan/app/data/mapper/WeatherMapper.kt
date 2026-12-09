@@ -21,7 +21,8 @@ fun DailyForecastDto.toDailyWeatherList(): List<WeatherData>{
             temperatureMin = temperatureMin?.getOrNull(index),
             precipitationSum = precipitationSum?.getOrNull(index),
             snowFallSum = snowfallSum?.getOrNull(index),
-            windSpeedMax = windSpeedMax?.getOrNull(index)
+            windSpeedMax = windSpeedMax?.getOrNull(index),
+            snowDepthMax = snowDepthMax?.getOrNull(index)
         )
     }
 }

@@ -16,6 +16,6 @@ interface ForecastApi {
 
     companion object {
         const val DEFAULT_DAILY_FIELDS =
-            "weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,snowfall_sum,wind_speed_10m_max"
+            "weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,snowfall_sum,wind_speed_10m_max,snow_depth_max"
     }
 }

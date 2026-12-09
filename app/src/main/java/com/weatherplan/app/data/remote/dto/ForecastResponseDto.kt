@@ -26,5 +26,7 @@ data class DailyForecastDto(
     @SerialName("snowfall_sum")
     val snowfallSum: List<Double?>? = null,
     @SerialName("wind_speed_10m_max")
-    val windSpeedMax: List<Double?>? = null
+    val windSpeedMax: List<Double?>? = null,
+    @SerialName("snow_depth_max")
+    val snowDepthMax: List<Double?>? = null
 )
