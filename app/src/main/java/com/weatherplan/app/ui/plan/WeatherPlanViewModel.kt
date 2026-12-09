@@ -19,7 +19,9 @@ class WeatherPlanViewModel(private val repository: WeatherRepository) : ViewMode
     private val _uiState = MutableStateFlow<WeatherPlanUiState>(WeatherPlanUiState.Idle)
     val uiState: StateFlow<WeatherPlanUiState> = _uiState.asStateFlow()
 
-    private var searchJob : Job? = null
+    // Every load (search or forecast) goes through this one job, so starting a new
+    // request always cancels the previous one and a late reply can't overwrite newer state.
+    private var currentJob: Job? = null
 
     private var lastAction: (() -> Unit)? = null
 
@@ -28,12 +30,12 @@ class WeatherPlanViewModel(private val repository: WeatherRepository) : ViewMode
     }
 
     fun onQueryChanged(query: String){
-        searchJob?.cancel()
+        currentJob?.cancel()
         if (query.trim().length < 2){
             _uiState.value = WeatherPlanUiState.Idle
             return
         }
-        searchJob = viewModelScope.launch {
+        currentJob = viewModelScope.launch {
             delay(400)
             search(query)
         }
@@ -48,25 +50,26 @@ class WeatherPlanViewModel(private val repository: WeatherRepository) : ViewMode
     }
 
     fun onSearch(query: String) {
-        searchJob?.cancel()
+        currentJob?.cancel()
         if (query.isBlank()) {
             _uiState.value = WeatherPlanUiState.Idle
             return
         }
-        searchJob = viewModelScope.launch {search(query)}
+        currentJob = viewModelScope.launch {search(query)}
     }
 
     fun onCitySelected(city: CityLocation) {
         lastAction = { onCitySelected(city) }
-        searchJob?.cancel()
+        currentJob?.cancel()
         _uiState.value = WeatherPlanUiState.Loading
-        viewModelScope.launch { loadForecast(city) }
+        currentJob = viewModelScope.launch { loadForecast(city) }
     }
 
     fun onRefresh() {
         val current = _uiState.value as? WeatherPlanUiState.Rankings ?: return
+        currentJob?.cancel()
         _uiState.value = current.copy(isRefreshing = true)
-        viewModelScope.launch { loadForecast(current.city) }
+        currentJob = viewModelScope.launch { loadForecast(current.city) }
     }
 
     private suspend fun loadForecast(city: CityLocation) {

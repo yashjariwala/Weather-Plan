@@ -5,6 +5,7 @@ import com.weatherplan.app.domain.model.Activity
 import com.weatherplan.app.domain.model.CityLocation
 import com.weatherplan.app.domain.model.WeatherData
 import com.weatherplan.app.domain.repository.WeatherRepository
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -25,13 +26,19 @@ private class FakeWeatherRepository : WeatherRepository {
     var citiesResult: Result<List<CityLocation>> = Result.success(emptyList())
     var forecastResult: Result<List<WeatherData>> = Result.success(emptyList())
 
+    // When set, forecast calls wait here — lets a test make a response arrive "late".
+    var forecastGate: CompletableDeferred<Unit>? = null
+
     override suspend fun searchCities(query: String) = citiesResult
 
     override suspend fun getDailyForecast(
         latitude: Double,
         longitude: Double,
         timeZone: String
-    ) = forecastResult
+    ): Result<List<WeatherData>> {
+        forecastGate?.await()
+        return forecastResult
+    }
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -39,6 +46,7 @@ class WeatherPlanViewModelTest {
     private val repository = FakeWeatherRepository()
     private lateinit var viewModel: WeatherPlanViewModel
     private val mumbai = CityLocation(id = 1, name = "Mumbai", latitude = 19.07, longitude = 72.88)
+    private val zermatt = CityLocation(id = 2, name = "Zermatt", latitude = 46.02, longitude = 7.75)
 
     @Before
     fun setUp() {
@@ -157,5 +165,34 @@ class WeatherPlanViewModelTest {
         repository.forecastResult = Result.failure(DataError.Unknown(RuntimeException("boom")))
         viewModel.onCitySelected(mumbai)
         assertEquals(WeatherPlanUiState.Error(R.string.error_generic), viewModel.uiState.value)
+    }
+
+    @Test
+    fun `late reply for a previous city does not overwrite the newer city`() {
+        val zermattReply = CompletableDeferred<Unit>()
+        repository.forecastGate = zermattReply
+        viewModel.onCitySelected(zermatt)          // waits for its reply
+
+        repository.forecastGate = null
+        viewModel.onCitySelected(mumbai)           // replies immediately
+
+        zermattReply.complete(Unit)                // Zermatt's reply arrives late
+
+        val state = viewModel.uiState.value as WeatherPlanUiState.Rankings
+        assertEquals(mumbai, state.city)
+    }
+
+    @Test
+    fun `searching while a forecast loads cancels the forecast`() {
+        val forecastReply = CompletableDeferred<Unit>()
+        repository.forecastGate = forecastReply
+        viewModel.onCitySelected(zermatt)
+
+        repository.citiesResult = Result.success(listOf(mumbai))
+        viewModel.onSearch("Mumbai")
+
+        forecastReply.complete(Unit)
+
+        assertEquals(WeatherPlanUiState.CityResults(listOf(mumbai)), viewModel.uiState.value)
     }
 }
