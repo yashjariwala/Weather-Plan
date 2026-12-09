@@ -1,0 +1,111 @@
+package com.weatherplan.app.ui.plan
+
+import com.weatherplan.app.domain.model.Activity
+import com.weatherplan.app.domain.model.CityLocation
+import com.weatherplan.app.domain.model.WeatherData
+import com.weatherplan.app.domain.repository.WeatherRepository
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import java.io.IOException
+import org.junit.After
+import org.junit.Assert.*
+import org.junit.Before
+import org.junit.Test
+
+private class FakeWeatherRepository : WeatherRepository {
+    var citiesResult: Result<List<CityLocation>> = Result.success(emptyList())
+    var forecastResult: Result<List<WeatherData>> = Result.success(emptyList())
+
+    override suspend fun searchCities(query: String) = citiesResult
+
+    override suspend fun getDailyForecast(
+        latitude: Double,
+        longitude: Double,
+        timeZone: String
+    ) = forecastResult
+}
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class WeatherPlanViewModelTest {
+    private val repository = FakeWeatherRepository()
+    private lateinit var viewModel: WeatherPlanViewModel
+    private val mumbai = CityLocation(id = 1, name = "Mumbai", latitude = 19.07, longitude = 72.88)
+
+    @Before
+    fun setUp() {
+        Dispatchers.setMain(UnconfinedTestDispatcher())
+        viewModel = WeatherPlanViewModel(repository)
+    }
+
+    @After
+    fun tearDown() {
+        Dispatchers.resetMain()
+    }
+
+    @Test
+    fun `initial state is Idle`() {
+        assertEquals(WeatherPlanUiState.Idle, viewModel.uiState.value)
+    }
+
+    @Test
+    fun `successful search shows city results`() {
+        repository.citiesResult = Result.success(listOf(mumbai))
+        viewModel.onSearch("Mumbai")
+        assertEquals(WeatherPlanUiState.CityResults(listOf(mumbai)), viewModel.uiState.value)
+    }
+
+    @Test
+    fun `failed search shows error`() {
+        repository.citiesResult = Result.failure(IOException("offline"))
+        viewModel.onSearch("Mumbai")
+        assertTrue(viewModel.uiState.value is WeatherPlanUiState.Error)
+    }
+
+    @Test
+    fun `blank search returns to Idle`() {
+        repository.citiesResult = Result.success(listOf(mumbai))
+        viewModel.onSearch("Mumbai")
+        viewModel.onSearch("   ")
+        assertEquals(WeatherPlanUiState.Idle, viewModel.uiState.value)
+    }
+
+    @Test
+    fun `selecting a city shows ranked activities`() {
+        val snowyDay = WeatherData("2026-12-10", 71, -5.0, -10.0, 0.0, 5.0, 10.0)
+        repository.forecastResult = Result.success(listOf(snowyDay))
+        viewModel.onCitySelected(mumbai)
+        val state = viewModel.uiState.value as WeatherPlanUiState.Rankings
+        assertEquals(mumbai, state.city)
+        assertEquals(4, state.rankings.size)
+        assertEquals(Activity.SKIING, state.rankings.first().activity)
+    }
+
+    @Test
+    fun `forecast failure shows error`() {
+        repository.forecastResult = Result.failure(IOException("offline"))
+        viewModel.onCitySelected(mumbai)
+        assertTrue(viewModel.uiState.value is WeatherPlanUiState.Error)
+    }
+
+    @Test
+    fun `typing waits for a pause before searching`() = runTest {
+        repository.citiesResult = Result.success(listOf(mumbai))
+        viewModel.onQueryChanged("Mumbai")
+        assertEquals(WeatherPlanUiState.Idle, viewModel.uiState.value)
+        advanceTimeBy(401)
+        assertEquals(WeatherPlanUiState.CityResults(listOf(mumbai)), viewModel.uiState.value)
+    }
+
+    @Test
+    fun `single character does not search`() = runTest {
+        repository.citiesResult = Result.success(listOf(mumbai))
+        viewModel.onQueryChanged("M")
+        advanceTimeBy(1_000)
+        assertEquals(WeatherPlanUiState.Idle, viewModel.uiState.value)
+    }
+}
