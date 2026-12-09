@@ -13,7 +13,8 @@ sealed interface WeatherPlanUiState {
         val city: CityLocation,
         val rankings: List<ActivityRanking>,
         val days: List<WeatherData> = emptyList(),
-        val isRefreshing: Boolean = false
+        val isRefreshing: Boolean = false,
+        val isOffline: Boolean = false
     ) : WeatherPlanUiState
     data class Error(@StringRes val messageRes: Int) : WeatherPlanUiState
 }

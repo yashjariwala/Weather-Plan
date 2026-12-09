@@ -92,16 +92,23 @@ fun WeatherPlanScreen(
                 isRefreshing = state.isRefreshing,
                 onRefresh = onRefresh
             ) {
-                RankingList(state.city, state.rankings)
+                RankingList(state.city, state.rankings, state.isOffline)
             }
         }
     }
 }
 
 @Composable
-private fun RankingList(city: CityLocation, rankings: List<ActivityRanking>) {
+private fun RankingList(city: CityLocation, rankings: List<ActivityRanking>, isOffline: Boolean) {
     Column {
         Text(stringResource(R.string.rankings_title, city.name), style = MaterialTheme.typography.titleMedium)
+        if (isOffline) {
+            Text(
+                stringResource(R.string.offline_notice),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error
+            )
+        }
         LazyColumn {
             itemsIndexed(rankings, key = { _, ranking -> ranking.activity }) { index, ranking ->
                 ListItem(

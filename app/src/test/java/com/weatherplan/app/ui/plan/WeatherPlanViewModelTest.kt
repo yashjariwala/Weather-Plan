@@ -3,6 +3,7 @@ package com.weatherplan.app.ui.plan
 import com.weatherplan.app.R
 import com.weatherplan.app.domain.model.Activity
 import com.weatherplan.app.domain.model.CityLocation
+import com.weatherplan.app.domain.model.Forecast
 import com.weatherplan.app.domain.model.WeatherData
 import com.weatherplan.app.domain.repository.WeatherRepository
 import kotlinx.coroutines.CompletableDeferred
@@ -25,6 +26,7 @@ import java.io.IOException
 private class FakeWeatherRepository : WeatherRepository {
     var citiesResult: Result<List<CityLocation>> = Result.success(emptyList())
     var forecastResult: Result<List<WeatherData>> = Result.success(emptyList())
+    var forecastFromCache = false
 
     // When set, forecast calls wait here — lets a test make a response arrive "late".
     var forecastGate: CompletableDeferred<Unit>? = null
@@ -35,9 +37,9 @@ private class FakeWeatherRepository : WeatherRepository {
         latitude: Double,
         longitude: Double,
         timeZone: String
-    ): Result<List<WeatherData>> {
+    ): Result<Forecast> {
         forecastGate?.await()
-        return forecastResult
+        return forecastResult.map { Forecast(it, isFromCache = forecastFromCache) }
     }
 }
 
@@ -210,5 +212,15 @@ class WeatherPlanViewModelTest {
         repository.forecastResult = Result.success(emptyList())
         viewModel.onCitySelected(mumbai)
         assertEquals(WeatherPlanUiState.Error(R.string.error_no_forecast), viewModel.uiState.value)
+    }
+
+    @Test
+    fun `cached forecast is shown as offline rankings`() {
+        repository.forecastResult = Result.success(listOf(WeatherData("2026-12-10", 0, 22.0, 15.0, 0.0, 0.0, 10.0)))
+        repository.forecastFromCache = true
+        viewModel.onCitySelected(mumbai)
+
+        val state = viewModel.uiState.value as WeatherPlanUiState.Rankings
+        assertTrue(state.isOffline)
     }
 }

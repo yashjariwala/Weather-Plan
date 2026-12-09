@@ -106,6 +106,18 @@ class WeatherPlanScreenTest {
         composeRule.onNodeWithText("City").assert(hasFieldText("Mumbai"))
     }
 
+    @Test
+    fun offlineRankingsShowOfflineNotice() {
+        composeRule.setContent {
+            WeatherPlanScreen(
+                state = WeatherPlanUiState.Rankings(mumbai, emptyList(), isOffline = true),
+                onSearch = {}, onQueryChanged = {}, onCitySelected = {}, onRetry = {}
+            )
+        }
+
+        composeRule.onNodeWithText(string(R.string.offline_notice)).assertExists()
+    }
+
     private fun string(id: Int) =
         InstrumentationRegistry.getInstrumentation().targetContext.getString(id)
 

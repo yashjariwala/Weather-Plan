@@ -11,6 +11,7 @@ import com.weatherplan.app.domain.model.DataError
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -60,13 +61,18 @@ class WeatherRepositoryImplTest {
     private val geoApi = FakeGeoLocationApi()
     private val forecastApi = FakeForecastApi()
     private val repository by lazy {
-        WeatherRepositoryImpl(geoApi, forecastApi, ForecastCache(tempFolder.root, Json))
+        WeatherRepositoryImpl(geoApi, forecastApi, ForecastCache(tempFolder.root, Json), now = { DEC_10_NOON_UTC })
     }
 
-    private val zermattForecast = ForecastResponseDto(
+    private companion object {
+        const val DEC_10_NOON_UTC = 1_796_904_000_000L   // 2026-12-10T12:00Z, a fixed "now"
+    }
+
+    private fun forecastFor(vararg dates: String) = ForecastResponseDto(
         latitude = 46.02,
         longitude = 7.75,
-        daily = DailyForecastDto(time = listOf("2026-12-10"), temperatureMax = listOf(-3.0))
+        timezone = "UTC",
+        daily = DailyForecastDto(time = dates.toList(), temperatureMax = dates.map { -3.0 })
     )
 
     @Test
@@ -108,15 +114,33 @@ class WeatherRepositoryImplTest {
     }
 
     @Test
-    fun `offline forecast falls back to last saved forecast`() = runTest {
-        forecastApi.response = zermattForecast
+    fun `online forecast is not marked as cached`() = runTest {
+        forecastApi.response = forecastFor("2026-12-10")
+        val forecast = repository.getDailyForecast(46.02, 7.75).getOrThrow()
+        assertFalse(forecast.isFromCache)
+    }
+
+    @Test
+    fun `offline forecast falls back to saved forecast without past days`() = runTest {
+        forecastApi.response = forecastFor("2026-12-09", "2026-12-10", "2026-12-11")
         repository.getDailyForecast(46.02, 7.75)          // online: saves to cache
+
+        forecastApi.error = java.io.IOException("No internet")
+        val forecast = repository.getDailyForecast(46.02, 7.75).getOrThrow()
+
+        assertTrue(forecast.isFromCache)
+        assertEquals(listOf("2026-12-10", "2026-12-11"), forecast.days.map { it.date })
+    }
+
+    @Test
+    fun `saved forecast with only past days counts as nothing saved`() = runTest {
+        forecastApi.response = forecastFor("2026-12-08", "2026-12-09")
+        repository.getDailyForecast(46.02, 7.75)
 
         forecastApi.error = java.io.IOException("No internet")
         val result = repository.getDailyForecast(46.02, 7.75)
 
-        assertTrue(result.isSuccess)
-        assertEquals("2026-12-10", result.getOrThrow().single().date)
+        assertTrue(result.exceptionOrNull() is DataError.NoConnection)
     }
 
     @Test

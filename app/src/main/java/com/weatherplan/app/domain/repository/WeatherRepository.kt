@@ -1,7 +1,7 @@
 package com.weatherplan.app.domain.repository
 
 import com.weatherplan.app.domain.model.CityLocation
-import com.weatherplan.app.domain.model.WeatherData
+import com.weatherplan.app.domain.model.Forecast
 
 interface WeatherRepository {
     suspend fun searchCities(query: String): Result<List<CityLocation>>
@@ -9,5 +9,5 @@ interface WeatherRepository {
         latitude: Double,
         longitude: Double,
         timeZone: String = "auto"
-    ): Result<List<WeatherData>>
+    ): Result<Forecast>
 }
