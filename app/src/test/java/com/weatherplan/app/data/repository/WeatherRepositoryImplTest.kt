@@ -307,4 +307,13 @@ class WeatherRepositoryImplTest {
         repository.searchCities("Munich")
         assertEquals("de", geoApi.lastLanguage)
     }
+
+    @Test
+    fun `fresh forecast drops yesterday that the API still returns after midnight`() = runTest {
+        forecastApi.response = forecastFor("2026-12-09", "2026-12-10", "2026-12-11")   // now is Dec 10
+
+        val days = repository.getDailyForecast(46.02, 7.75).getOrThrow().days
+
+        assertEquals(listOf("2026-12-10", "2026-12-11"), days.map { it.date })
+    }
 }

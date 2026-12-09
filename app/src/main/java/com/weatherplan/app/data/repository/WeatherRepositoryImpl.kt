@@ -14,6 +14,7 @@ import com.weatherplan.app.domain.model.CityLocation
 import com.weatherplan.app.data.remote.dto.ForecastResponseDto
 import com.weatherplan.app.domain.model.DataError
 import com.weatherplan.app.domain.model.Forecast
+import com.weatherplan.app.domain.model.WeatherData
 import com.weatherplan.app.domain.repository.WeatherRepository
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -73,8 +74,7 @@ class WeatherRepositoryImpl(
             val cached = forecastCache.load(latitude, longitude)
                 ?.takeIf { now() - it.savedAtMillis <= MAX_CACHE_AGE_MILLIS }
             val cachedDays = cached?.let { bundle ->
-                val today = bundle.forecast.today()
-                bundle.toDays().filter { it.date >= today }   // ISO dates sort as text
+                bundle.toDays()
             }
             if (cached != null && !cachedDays.isNullOrEmpty()) {
                 Result.success(Forecast(cachedDays, cachedAtMillis = cached.savedAtMillis))
@@ -90,11 +90,17 @@ class WeatherRepositoryImpl(
         const val MAX_CACHE_AGE_MILLIS = 48L * 60 * 60 * 1000
     }
 
-    /** One mapping path for fresh and cached data, so they can't drift apart. */
-    private fun ForecastBundle.toDays() =
-        forecast.toDailyWeatherList()
+    /**
+     * One mapping path for fresh and cached data. Drops days before today in the city's time
+     * zone: old cached days, and the API itself returns yesterday for a while after midnight.
+     */
+    private fun ForecastBundle.toDays(): List<WeatherData> {
+        val today = forecast.today()
+        return forecast.toDailyWeatherList()
+            .filter { it.date >= today }   // ISO dates sort as text
             .withWaves(marine)
             .withAirQuality(airQuality)
+    }
 
     /** For optional data: a failure becomes `null` instead of failing the whole forecast. */
     private suspend fun <T> orNull(call: suspend () -> T): T? =
