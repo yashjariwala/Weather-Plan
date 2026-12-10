@@ -2,24 +2,23 @@
 appId: com.weatherplan.app
 name: Use current location
 ---
-# Known flake: about 1 run in 5, the emulator delivers stray taps after the permission
-# dialog closes (Maestro's log shows it sent only these two), opening the Near you city.
-# Root cause not found yet, so this flow retries from a clean start instead of hiding it.
-- retry:
-    maxRetries: 2
-    commands:
-      - launchApp:
-          clearState: true
-          permissions:
-            all: unset            # Maestro grants everything by default; we want the dialog
-      - tapOn:
-          text: "Use current location"
-          retryTapIfNoChange: false
-      - waitForAnimationToEnd
-      - tapOn:
-          text: "While using the app"
-          retryTapIfNoChange: false
-      # The emulator may or may not have a location fix; either outcome is a working app.
-      - extendedWaitUntil:
-          visible: "(Near you · .*|Couldn't find your location.)"
-          timeout: 20000
+- launchApp:
+    clearState: true
+    permissions:
+      all: unset            # Maestro grants everything by default; we want the dialog
+# No automatic re-tap: the row turns into the Near you card in the same spot,
+# so a second tap would open the city.
+- tapOn:
+    text: "Use current location"
+    retryTapIfNoChange: false
+- waitForAnimationToEnd
+- tapOn:
+    text: "While using the app"
+    retryTapIfNoChange: false
+# The emulator may or may not have a location fix; either outcome is a working app.
+- extendedWaitUntil:
+    visible: "(Near you · .*|Couldn't find your location.)"
+    timeout: 20000
+- waitForAnimationToEnd
+# Still on home: granting location must not open a city by itself.
+- assertVisible: "Try a city"
