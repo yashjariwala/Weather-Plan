@@ -28,6 +28,11 @@ fun CityResultsScreenshot() = PreviewScreen(PreviewSamples.cityResults)
 fun RankingsScreenshot() = PreviewScreen(PreviewSamples.rankings)
 
 @PreviewTest
+@Preview(widthDp = 380, heightDp = 800)
+@Composable
+fun RankingsDaySelectedScreenshot() = PreviewScreen(PreviewSamples.rankingsDay)
+
+@PreviewTest
 @Preview(widthDp = 380, heightDp = 800, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
 fun RankingsDarkScreenshot() = PreviewScreen(PreviewSamples.rankings.copy(isOffline = true))

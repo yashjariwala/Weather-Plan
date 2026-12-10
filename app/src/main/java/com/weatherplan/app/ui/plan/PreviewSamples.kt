@@ -4,6 +4,7 @@ import com.weatherplan.app.domain.model.Activity
 import com.weatherplan.app.domain.model.ActivityRanking
 import com.weatherplan.app.domain.model.CityLocation
 import com.weatherplan.app.domain.model.WeatherData
+import com.weatherplan.app.domain.ranking.ActivityRanker
 
 /** Realistic sample states shared by the previews and the screenshot tests. */
 internal object PreviewSamples {
@@ -33,6 +34,9 @@ internal object PreviewSamples {
         ),
         days = days
     )
+
+    /** Saturday tapped: the clear, mild day ranked on its own. */
+    val rankingsDay = rankings.copy(selectedDay = days[2].let { DayPlan(it, ActivityRanker.rank(listOf(it))) })
 
     val home = HomeState(
         places = listOf(

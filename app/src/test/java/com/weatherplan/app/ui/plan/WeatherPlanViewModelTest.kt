@@ -57,8 +57,9 @@ private class FakeWeatherRepository : WeatherRepository {
         longitude: Double,
         timeZone: String
     ): Result<Forecast> {
+        val result = forecastResult   // what the server "sent" when asked, even if it arrives late
         forecastGate?.await()
-        return forecastResult.map { Forecast(it, cachedAtMillis = if (forecastFromCache) SAVED_AT else null) }
+        return result.map { Forecast(it, cachedAtMillis = if (forecastFromCache) SAVED_AT else null) }
     }
 }
 
@@ -168,6 +169,49 @@ class WeatherPlanViewModelTest {
         assertEquals(mumbai, state.city)
         assertEquals(Activity.SKIING, state.rankings.first().activity)
         assertFalse(state.isRefreshing)
+    }
+
+    @Test
+    fun `tapping a day ranks that day alone, tapping it again goes back to the week`() {
+        val sunnyDay = WeatherData("2026-12-10", 0, 22.0, 15.0, 0.0, 0.0, 10.0)
+        val stormyDay = WeatherData("2026-12-11", 65, 9.0, 4.0, 20.0, 0.0, 45.0)
+        repository.forecastResult = Result.success(listOf(sunnyDay, stormyDay))
+        viewModel.onCitySelected(mumbai)
+        val week = (viewModel.uiState.value as WeatherPlanUiState.Rankings).rankings
+        assertEquals(Activity.OUTDOOR_SIGHTSEEING, week.first().activity)
+
+        viewModel.onDaySelected("2026-12-11")
+        val stormy = (viewModel.uiState.value as WeatherPlanUiState.Rankings).selectedDay!!
+        assertEquals(stormyDay, stormy.day)
+        assertEquals(Activity.INDOOR_SIGHTSEEING, stormy.rankings.first().activity)
+        assertEquals(week, (viewModel.uiState.value as WeatherPlanUiState.Rankings).rankings)  // week untouched
+
+        viewModel.onDaySelected("2026-12-11")
+        assertEquals(null, (viewModel.uiState.value as WeatherPlanUiState.Rankings).selectedDay)
+    }
+
+    @Test
+    fun `refresh keeps the selected day`() {
+        val day = WeatherData("2026-12-10", 0, 22.0, 15.0, 0.0, 0.0, 10.0)
+        repository.forecastResult = Result.success(listOf(day))
+        viewModel.onCitySelected(mumbai)
+        viewModel.onDaySelected("2026-12-10")
+
+        viewModel.onRefresh()
+
+        assertEquals("2026-12-10", (viewModel.uiState.value as WeatherPlanUiState.Rankings).selectedDay?.day?.date)
+    }
+
+    @Test
+    fun `a day without forecast data cannot be selected`() {
+        val complete = WeatherData("2026-12-10", 0, 22.0, 15.0, 0.0, 0.0, 10.0)
+        val empty = WeatherData("2026-12-11", null, null, null, null, null, null)
+        repository.forecastResult = Result.success(listOf(complete, empty))
+        viewModel.onCitySelected(mumbai)
+
+        viewModel.onDaySelected("2026-12-11")
+
+        assertEquals(null, (viewModel.uiState.value as WeatherPlanUiState.Rankings).selectedDay)
     }
 
     @Test
@@ -365,5 +409,114 @@ class WeatherPlanViewModelTest {
         repository.forecastResult = Result.failure(IOException("offline"))
         viewModel.onCitySelected(mumbai)
         assertEquals(PlaceItem(mumbai, best = null, loading = false), viewModel.home.value.places.single())
+    }
+
+    @Test
+    fun `a forecast with no usable days marks the home row unavailable, not loading`() = runTest {
+        repository.forecastResult = Result.success(listOf(WeatherData("2026-12-10", null, null, null, null, null, null)))
+        viewModel.onCitySelected(mumbai)
+        assertEquals(WeatherPlanUiState.Error(R.string.error_no_forecast), viewModel.uiState.value)
+        assertEquals(PlaceItem(mumbai, best = null, loading = false), viewModel.home.value.places.single())
+    }
+
+    @Test
+    fun `home scores refresh once over 30 minutes old, keeping the old score meanwhile`() = runTest {
+        var clock = 0L
+        recentCities.saved.add(zermatt)
+        repository.forecastResult = Result.success(listOf(sunny))
+        val vm = WeatherPlanViewModel(repository, recentCities, location, now = { clock })
+        assertEquals(Activity.OUTDOOR_SIGHTSEEING, vm.home.value.places.single().best?.activity)
+
+        repository.forecastResult = Result.success(listOf(WeatherData("2026-12-10", 71, -5.0, -10.0, 0.0, 5.0, 10.0, snowDepthMax = 0.5)))
+        clock += 10 * 60 * 1000L
+        vm.onHomeShown()                                      // 10 min: still fresh, no refetch
+        assertEquals(Activity.OUTDOOR_SIGHTSEEING, vm.home.value.places.single().best?.activity)
+
+        clock += 30 * 60 * 1000L
+        val gate = CompletableDeferred<Unit>()
+        repository.forecastGate = gate
+        vm.onHomeShown()                                      // 40 min: refetch...
+        assertEquals(Activity.OUTDOOR_SIGHTSEEING, vm.home.value.places.single().best?.activity)  // ...old score shown meanwhile
+        gate.complete(Unit)
+        assertEquals(Activity.SKIING, vm.home.value.places.single().best?.activity)
+    }
+
+    @Test
+    fun `a failed home score is retried when home is shown again`() = runTest {
+        recentCities.saved.add(zermatt)
+        repository.forecastResult = Result.failure(IOException("offline"))
+        val vm = WeatherPlanViewModel(repository, recentCities, location)
+        assertEquals(null, vm.home.value.places.single().best)
+
+        repository.forecastResult = Result.success(listOf(sunny))   // back online
+        vm.onHomeShown()
+        assertEquals(Activity.OUTDOOR_SIGHTSEEING, vm.home.value.places.single().best?.activity)
+    }
+
+    @Test
+    fun `clearing the search returns home and refreshes failed scores`() = runTest {
+        recentCities.saved.add(zermatt)
+        repository.forecastResult = Result.failure(IOException("offline"))
+        val vm = WeatherPlanViewModel(repository, recentCities, location)
+
+        repository.forecastResult = Result.success(listOf(sunny))
+        vm.onSearch("")
+        assertEquals(WeatherPlanUiState.Idle, vm.uiState.value)
+        assertEquals(Activity.OUTDOOR_SIGHTSEEING, vm.home.value.places.single().best?.activity)
+    }
+
+    @Test
+    fun `a home score that was already loading does not overwrite a newer one from opening the city`() = runTest {
+        recentCities.saved.add(zermatt)
+        repository.forecastResult = Result.success(listOf(sunny))        // what the home batch was sent
+        val gate = CompletableDeferred<Unit>()
+        repository.forecastGate = gate
+        val vm = WeatherPlanViewModel(repository, recentCities, location) // batch in flight
+
+        repository.forecastGate = null
+        repository.forecastResult = Result.success(listOf(WeatherData("2026-12-10", 71, -5.0, -10.0, 0.0, 5.0, 10.0, snowDepthMax = 0.5)))
+        vm.onCitySelected(zermatt)                                        // newer data: skiing
+        assertEquals(Activity.SKIING, vm.home.value.places.single().best?.activity)
+
+        gate.complete(Unit)                                               // the older batch reply lands
+        assertEquals(Activity.SKIING, vm.home.value.places.single().best?.activity)
+    }
+
+    @Test
+    fun `a home score that was already loading does not overwrite a newer one from refreshing the city`() = runTest {
+        var clock = 0L
+        recentCities.saved.add(zermatt)
+        repository.forecastResult = Result.success(listOf(sunny))
+        val vm = WeatherPlanViewModel(repository, recentCities, location, now = { clock })
+        vm.onCitySelected(zermatt)                                        // results open for Zermatt
+
+        clock += 40 * 60 * 1000L                                          // home score is now stale
+        val gate = CompletableDeferred<Unit>()
+        repository.forecastGate = gate
+        vm.onHomeShown()                                                  // batch starts with the old (sunny) data
+
+        repository.forecastGate = null
+        repository.forecastResult = Result.success(listOf(WeatherData("2026-12-10", 71, -5.0, -10.0, 0.0, 5.0, 10.0, snowDepthMax = 0.5)))
+        vm.onRefresh()                                                    // pull-to-refresh gets newer data: skiing
+        assertEquals(Activity.SKIING, vm.home.value.places.single().best?.activity)
+
+        gate.complete(Unit)                                               // the older batch reply lands
+        assertEquals(Activity.SKIING, vm.home.value.places.single().best?.activity)
+    }
+
+    @Test
+    fun `picking a day while a refresh loads keeps the newer pick`() {
+        val days = listOf(WeatherData("2026-12-10", 0, 22.0, 15.0, 0.0, 0.0, 10.0), WeatherData("2026-12-11", 0, 20.0, 12.0, 0.0, 0.0, 10.0))
+        repository.forecastResult = Result.success(days)
+        viewModel.onCitySelected(mumbai)
+        viewModel.onDaySelected("2026-12-10")
+
+        val gate = CompletableDeferred<Unit>()
+        repository.forecastGate = gate
+        viewModel.onRefresh()
+        viewModel.onDaySelected("2026-12-11")   // user taps another day mid-refresh
+        gate.complete(Unit)
+
+        assertEquals("2026-12-11", (viewModel.uiState.value as WeatherPlanUiState.Rankings).selectedDay?.day?.date)
     }
 }

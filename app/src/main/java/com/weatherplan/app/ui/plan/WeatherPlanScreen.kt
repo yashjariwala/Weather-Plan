@@ -88,6 +88,10 @@ import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.material3.TextButton
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -130,6 +134,7 @@ fun WeatherPlanScreen(
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
     onRefresh: () -> Unit = {},
+    onDaySelected: (String?) -> Unit = {},
     home: HomeState = HomeState(),
     onNearbyAction: () -> Unit = {}
 ) {
@@ -154,9 +159,12 @@ fun WeatherPlanScreen(
     ) { current ->
         if (current is WeatherPlanUiState.Rankings) {
             BackHandler(onBack = backToSearch)
+            // Declared later, so it wins while a day is picked: back returns to the week first.
+            BackHandler(enabled = current.selectedDay != null) { onDaySelected(null) }
             RankingsContent(
                 state = current,
                 onBack = backToSearch,
+                onDaySelected = onDaySelected,
                 onRefresh = {
                     haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     onRefresh()
@@ -521,9 +529,16 @@ private fun ErrorMessage(@StringRes messageRes: Int, onRetry: () -> Unit) {
 // ---------- Rankings ----------
 
 @Composable
-private fun RankingsContent(state: WeatherPlanUiState.Rankings, onBack: () -> Unit, onRefresh: () -> Unit) {
-    val best = state.rankings.firstOrNull()
-    val others = state.rankings.drop(1)
+private fun RankingsContent(
+    state: WeatherPlanUiState.Rankings,
+    onBack: () -> Unit,
+    onRefresh: () -> Unit,
+    onDaySelected: (String?) -> Unit
+) {
+    val selected = state.selectedDay
+    val shown = selected?.rankings ?: state.rankings
+    val best = shown.firstOrNull()
+    val others = shown.drop(1)
 
     PullToRefreshBox(isRefreshing = state.isRefreshing, onRefresh = onRefresh, modifier = Modifier.fillMaxSize()) {
         LazyColumn(contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 24.dp), modifier = Modifier.fillMaxSize()) {
@@ -542,8 +557,28 @@ private fun RankingsContent(state: WeatherPlanUiState.Rankings, onBack: () -> Un
                 }
             }
             item { Header(state) }
-            if (best != null) item { BestPickCard(best, state.days.find { it.date == best.bestDate }) }
-            if (state.days.isNotEmpty()) item { WeekStrip(state.days, highlightDate = best?.bestDate) }
+            // One weather block: today, or the day tapped in the strip right below it.
+            val shownDay = selected?.day ?: state.days.firstOrNull { it.isComplete }
+            if (shownDay != null) {
+                item {
+                    val label = if (shownDay == state.days.first()) stringResource(R.string.today) else shortDate(shownDay.date)
+                    Column(Modifier.padding(top = 20.dp)) {
+                        Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        DayWeather(shownDay, state.days, Modifier.padding(top = 8.dp))
+                    }
+                }
+                item {
+                    WeekStrip(
+                        days = state.days,
+                        highlightDate = shownDay.date,
+                        selectedDate = selected?.day?.date,
+                        onDaySelected = onDaySelected
+                    )
+                }
+            }
+            if (best != null) {
+                item { BestPickCard(best, selected?.day ?: state.days.find { it.date == best.bestDate }, dayMode = selected != null) }
+            }
             if (others.isNotEmpty()) {
                 item {
                     Text(
@@ -553,7 +588,10 @@ private fun RankingsContent(state: WeatherPlanUiState.Rankings, onBack: () -> Un
                     )
                 }
                 itemsIndexed(others, key = { _, ranking -> ranking.activity }) { index, ranking ->
-                    AppearIn(index) { ActivityRow(ranking, position = index + 2, showDivider = index > 0) }
+                    // animateItem: rows slide to their new places when a day re-orders them.
+                    Box(Modifier.animateItem()) {
+                        AppearIn(index) { ActivityRow(ranking, position = index + 2, showDivider = index > 0, day = selected?.day) }
+                    }
                 }
             }
         }
@@ -563,15 +601,11 @@ private fun RankingsContent(state: WeatherPlanUiState.Rankings, onBack: () -> Un
 @Composable
 private fun Header(state: WeatherPlanUiState.Rankings) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    val today = state.days.firstOrNull { it.isComplete }
-    val todayText = today?.temperatureMax?.let { temp ->
-        stringResource(R.string.today_summary, temp.roundToInt(), stringResource(today.condition.labelRes()))
-    }
     Column(Modifier.padding(top = 8.dp)) {
         Text(stringResource(R.string.this_week_in), style = MaterialTheme.typography.bodyLarge, color = muted)
         Text(state.city.name, style = MaterialTheme.typography.headlineLarge)
-        val subtitle = listOfNotNull(state.city.region().ifBlank { null }, todayText).joinToString(" · ")
-        if (subtitle.isNotEmpty()) Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = muted)
+        val region = state.city.region()
+        if (region.isNotBlank()) Text(region, style = MaterialTheme.typography.bodyMedium, color = muted)
         if (state.isOffline) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 10.dp)) {
                 Icon(Icons.Rounded.WifiOff, null, tint = MaterialTheme.colorScheme.secondary, modifier = Modifier.size(16.dp))
@@ -592,7 +626,7 @@ private fun Header(state: WeatherPlanUiState.Rankings) {
 }
 
 @Composable
-private fun BestPickCard(ranking: ActivityRanking, bestDay: WeatherData?) {
+private fun BestPickCard(ranking: ActivityRanking, bestDay: WeatherData?, dayMode: Boolean) {
     val accent = MaterialTheme.colorScheme.tertiary
     Surface(
         shape = RoundedCornerShape(16.dp),
@@ -603,7 +637,8 @@ private fun BestPickCard(ranking: ActivityRanking, bestDay: WeatherData?) {
     ) {
         Column(Modifier.padding(20.dp)) {
             val muted = LocalContentColor.current.copy(alpha = 0.7f)
-            Text(stringResource(R.string.best_pick), style = MaterialTheme.typography.labelLarge, color = accent)
+            val label = if (dayMode && bestDay != null) stringResource(R.string.best_on_day, shortDate(bestDay.date)) else stringResource(R.string.best_pick)
+            Text(label, style = MaterialTheme.typography.labelLarge, color = accent)
             TitleWithScore(
                 title = {
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
@@ -620,27 +655,66 @@ private fun BestPickCard(ranking: ActivityRanking, bestDay: WeatherData?) {
                     }
                 }
             )
-            Text(rankingSubtitle(ranking), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(top = 12.dp))
-            bestDay?.let { reasonsText(ranking.activity, it) }?.let {
-                Text(it, style = MaterialTheme.typography.bodyMedium, color = muted, modifier = Modifier.padding(top = 2.dp))
-            }
-            val stats = bestDay?.let { statsFor(ranking.activity, it) }.orEmpty()
-            if (stats.isNotEmpty()) {
-                HorizontalDivider(color = LocalContentColor.current.copy(alpha = 0.12f), modifier = Modifier.padding(top = 16.dp))
-                // Wraps to a new line with large fonts rather than splitting "12 km/h" in two.
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(24.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.padding(top = 12.dp)
-                ) {
-                    stats.forEach { (label, value) ->
-                        Column(Modifier.widthIn(min = 72.dp)) {
-                            Text(label, style = MaterialTheme.typography.labelMedium, color = muted, maxLines = 1)
-                            Text(value, style = MaterialTheme.typography.titleMedium, maxLines = 1, softWrap = false)
-                        }
-                    }
+            if (dayMode && bestDay != null) {
+                // The label already names the day, so lead with why.
+                Text(daySubtitle(ranking, bestDay), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(top = 12.dp))
+            } else {
+                Text(rankingSubtitle(ranking), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(top = 12.dp))
+                bestDay?.let { reasonsText(ranking.activity, it) }?.let {
+                    Text(it, style = MaterialTheme.typography.bodyMedium, color = muted, modifier = Modifier.padding(top = 2.dp))
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun Stat(label: String, value: String, labelColor: Color) {
+    Column(Modifier.widthIn(min = 72.dp)) {
+        Text(label, style = MaterialTheme.typography.labelMedium, color = labelColor, maxLines = 1)
+        Text(value, style = MaterialTheme.typography.titleMedium, maxLines = 1, softWrap = false)
+    }
+}
+
+/**
+ * One day's weather in full. Snow and wave rows only appear for places that get them this week,
+ * so the section doesn't change shape as the user taps between days.
+ */
+@Composable
+private fun DayWeather(day: WeatherData, week: List<WeatherData>, modifier: Modifier = Modifier) {
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    val missing = stringResource(R.string.value_missing)
+    fun Double?.degrees() = this?.roundToInt()
+    val high = day.temperatureMax.degrees()?.let { stringResource(R.string.value_degrees, it) } ?: missing
+    val low = day.temperatureMin.degrees()?.let { stringResource(R.string.value_degrees, it) } ?: missing
+    val stats = buildList {
+        add(R.string.stat_rain to day.precipitationSum?.let { stringResource(R.string.value_mm, it) })
+        add(R.string.stat_wind to day.windSpeedMax?.let { stringResource(R.string.value_kmh, it.roundToInt()) })
+        // AQI is only forecast ~5 days out, so later days show "–" rather than a made-up 0.
+        add(R.string.stat_air to day.airQualityMax?.let { stringResource(R.string.value_number, it) })
+        if (week.any { it.waveHeightMax != null }) {
+            add(R.string.stat_waves to day.waveHeightMax?.let { stringResource(R.string.value_metres, it) })
+        }
+        if (week.any { (it.snowFallSum ?: 0.0) > 0 || (it.snowDepthMax ?: 0.0) > 0 }) {
+            add(R.string.stat_snowfall to day.snowFallSum?.let { stringResource(R.string.value_cm_decimal, it) })
+            add(R.string.stat_snow to day.snowDepthMax?.let { stringResource(R.string.value_cm, (it * 100).roundToInt()) })
+        }
+    }
+    Column(modifier) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(day.condition.icon(), null, tint = MaterialTheme.colorScheme.tertiary, modifier = Modifier.size(36.dp))
+            Spacer(Modifier.width(16.dp))
+            Column {
+                Text(stringResource(R.string.high_low, high, low), style = MaterialTheme.typography.headlineSmall)
+                Text(stringResource(day.condition.labelRes()), style = MaterialTheme.typography.bodyMedium, color = muted)
+            }
+        }
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.padding(top = 16.dp)
+        ) {
+            stats.forEach { (label, value) -> Stat(stringResource(label), value ?: missing, muted) }
         }
     }
 }
@@ -679,6 +753,14 @@ private fun rankingSubtitle(ranking: ActivityRanking): String = when {
     else -> stringResource(R.string.no_good_day)
 }
 
+/** For one picked day: why it scores as it does, or why it can't be scored. */
+@Composable
+private fun daySubtitle(ranking: ActivityRanking, day: WeatherData): String = when {
+    !ranking.hasData -> rankingSubtitle(ranking)   // "No wave data", not "bad day"
+    ranking.score == 0 -> stringResource(R.string.day_not_suitable)
+    else -> reasonsText(ranking.activity, day) ?: stringResource(R.string.day_nothing_stands_out)
+}
+
 /** "Snow cover, cold temperatures and low wind." from the scoring rules; null when nothing stands out. */
 @Composable
 private fun reasonsText(activity: Activity, day: WeatherData): String? {
@@ -694,31 +776,29 @@ private fun reasonsText(activity: Activity, day: WeatherData): String? {
 }
 
 @Composable
-private fun rainStat(day: WeatherData) = R.string.stat_rain to day.precipitationSum?.let { stringResource(R.string.value_mm, it) }
-
-/** The three numbers that explain a score, picked per activity. */
-@Composable
-private fun statsFor(activity: Activity, day: WeatherData): List<Pair<String, String>> {
-    val missing = stringResource(R.string.value_missing)
-    val first = when (activity) {
-        Activity.SKIING -> R.string.stat_snow to day.snowDepthMax?.let { stringResource(R.string.value_cm, (it * 100).roundToInt()) }
-        Activity.SURFING -> R.string.stat_waves to day.waveHeightMax?.let { stringResource(R.string.value_metres, it) }
-        // AQI forecasts only cover ~5 days; past that, rain is the next most telling number.
-        Activity.OUTDOOR_SIGHTSEEING -> day.airQualityMax?.let { R.string.stat_air to stringResource(R.string.value_number, it) }
-            ?: rainStat(day)
-        Activity.INDOOR_SIGHTSEEING -> rainStat(day)
+private fun WeekStrip(
+    days: List<WeatherData>,
+    highlightDate: String?,
+    selectedDate: String?,
+    onDaySelected: (String?) -> Unit
+) {
+    Column(Modifier.padding(top = 16.dp)) {
+    // Fixed height so the row doesn't jump when the button appears.
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+        Text(
+            if (selectedDate == null) stringResource(R.string.tap_a_day) else stringResource(R.string.ranked_for_day, shortDate(selectedDate)),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f)
+        )
+        if (selectedDate != null) {
+            TextButton(onClick = { onDaySelected(null) }, modifier = Modifier.offset(x = 12.dp)) {
+                Text(stringResource(R.string.whole_week))
+            }
+        }
     }
-    return listOf(
-        stringResource(first.first) to (first.second ?: missing),
-        stringResource(R.string.stat_high) to (day.temperatureMax?.let { stringResource(R.string.value_degrees, it.roundToInt()) } ?: missing),
-        stringResource(R.string.stat_wind) to (day.windSpeedMax?.let { stringResource(R.string.value_kmh, it.roundToInt()) } ?: missing)
-    )
-}
-
-@Composable
-private fun WeekStrip(days: List<WeatherData>, highlightDate: String?) {
     // Seven equal columns when they fit; with large system fonts the strip scrolls instead of breaking "Mon" into "Mo/n".
-    BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 24.dp)) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
     val cellWidth = maxOf((maxWidth - 4.dp * 6) / 7, 44.dp * LocalDensity.current.fontScale)
     Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
         days.take(7).forEach { day ->
@@ -730,6 +810,13 @@ private fun WeekStrip(days: List<WeatherData>, highlightDate: String?) {
                 modifier = Modifier
                     .width(cellWidth)
                     .clip(shape)
+                    // selectable: a ripple, plus "selected" read out by TalkBack. Days we can't score aren't tappable.
+                    .selectable(
+                        selected = day.date == selectedDate,
+                        enabled = day.isComplete,
+                        role = Role.Tab,
+                        onClick = { onDaySelected(day.date) }
+                    )
                     .then(
                         if (highlighted) {
                             Modifier
@@ -762,14 +849,20 @@ private fun WeekStrip(days: List<WeatherData>, highlightDate: String?) {
                     style = MaterialTheme.typography.labelLarge,
                     color = textColor
                 )
+                Text(
+                    day.temperatureMin?.let { stringResource(R.string.value_degrees, it.roundToInt()) } ?: stringResource(R.string.value_missing),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = if (highlighted) textColor.copy(alpha = 0.7f) else MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
     }
-}
+    }
+    }
 }
 
 @Composable
-private fun ActivityRow(ranking: ActivityRanking, position: Int, showDivider: Boolean) {
+private fun ActivityRow(ranking: ActivityRanking, position: Int, showDivider: Boolean, day: WeatherData? = null) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     val unavailable = ranking.score == 0
     val description = stringResource(R.string.score_description, ranking.score)
@@ -785,7 +878,7 @@ private fun ActivityRow(ranking: ActivityRanking, position: Int, showDivider: Bo
                     color = if (unavailable) muted else MaterialTheme.colorScheme.onSurface
                 )
                 Text(
-                    rankingSubtitle(ranking),
+                    if (day != null) daySubtitle(ranking, day) else rankingSubtitle(ranking),
                     style = MaterialTheme.typography.bodyMedium,
                     color = muted
                 )

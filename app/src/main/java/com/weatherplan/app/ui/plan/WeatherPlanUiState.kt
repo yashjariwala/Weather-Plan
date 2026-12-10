@@ -15,7 +15,11 @@ sealed interface WeatherPlanUiState {
         val days: List<WeatherData> = emptyList(),
         val isRefreshing: Boolean = false,
         val isOffline: Boolean = false,
-        val savedAtMillis: Long? = null    // when the offline data was fetched
+        val savedAtMillis: Long? = null,   // when the offline data was fetched
+        val selectedDay: DayPlan? = null   // null = ranked for the whole week
     ) : WeatherPlanUiState
     data class Error(@StringRes val messageRes: Int) : WeatherPlanUiState
 }
+
+/** The four activities ranked for one tapped day instead of the whole week. */
+data class DayPlan(val day: WeatherData, val rankings: List<ActivityRanking>)

@@ -52,6 +52,7 @@ class MainActivity : ComponentActivity() {
                 )
                 // On every resume: covers app start and coming back from Settings with access granted.
                 LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+                    viewModel.onHomeShown()
                     if (hasLocationPermission()) viewModel.onLocationPermissionResult(true)
                 }
 
@@ -64,6 +65,7 @@ class MainActivity : ComponentActivity() {
                         modifier = Modifier.padding(innerPadding),
                         onRetry = viewModel::onRetry,
                         onRefresh = viewModel::onRefresh,
+                        onDaySelected = viewModel::onDaySelected,
                         home = home,
                         onNearbyAction = {
                             when (home.nearby) {

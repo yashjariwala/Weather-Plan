@@ -28,7 +28,7 @@ class WeatherPlanEndToEndTest {
 
         composeRule.waitUntilAtLeastOneExists(hasText(string(R.string.this_week_in)), timeoutMillis = 10_000)
         composeRule.onNodeWithText("Zermatt").assertExists()
-        composeRule.onNodeWithText("Skiing", substring = true).assertExists()   // #1 card or a numbered row
+        composeRule.onAllNodesWithText("Skiing", substring = true).onFirst().assertExists()   // summary, #1 card or a row
 
         // Back returns to the same search results
         composeRule.onNodeWithContentDescription(string(R.string.back)).performClick()

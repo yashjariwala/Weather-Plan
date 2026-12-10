@@ -34,8 +34,13 @@
     <string name="back">Back to search</string>
     <string name="refresh">Refresh</string>
     <string name="this_week_in">This week in</string>
-    <string name="today_summary">%1$d°, %2$s</string>
     <string name="best_pick">#1 · Best pick</string>
+    <string name="best_on_day">#1 · Best on %1$s</string>
+    <string name="tap_a_day">Tap a day for its weather and best activities</string>
+    <string name="ranked_for_day">Showing %1$s</string>
+    <string name="whole_week">Whole week</string>
+    <string name="day_not_suitable">Not suitable on this day</string>
+    <string name="day_nothing_stands_out">Possible, but nothing stands out</string>
     <string name="ranking_position">%1$d. %2$s</string>
     <string name="best_day">Best day: %1$s</string>
     <string name="score_out_of">%1$d/100</string>
@@ -66,10 +71,12 @@
 
     <!-- Best-day stats -->
     <string name="stat_snow">Snow depth</string>
+    <string name="stat_snowfall">Snowfall</string>
+    <string name="high_low">%1$s / %2$s</string>
+    <string name="value_cm_decimal">%1$.1f cm</string>
     <string name="stat_waves">Waves</string>
     <string name="stat_air">Air (AQI)</string>
     <string name="stat_rain">Rain</string>
-    <string name="stat_high">High</string>
     <string name="stat_wind">Wind</string>
     <string name="value_degrees">%1$d°</string>
     <string name="value_metres">%1$.2f m</string>

@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.weatherplan.app.R
 import com.weatherplan.app.domain.model.CityLocation
 import com.weatherplan.app.domain.model.DataError
+import com.weatherplan.app.domain.model.WeatherData
 import com.weatherplan.app.domain.ranking.ActivityRanker
 import com.weatherplan.app.domain.model.ActivityRanking
 import com.weatherplan.app.domain.repository.LocationProvider
@@ -39,6 +40,11 @@ class WeatherPlanViewModel(
 
     // Best activity per city id as forecasts arrive. A null value means "tried and failed"; no key means still loading.
     private val outlooks = MutableStateFlow<Map<Long, ActivityRanking?>>(emptyMap())
+    private val outlookLoadedAt = mutableMapOf<Long, Long>()   // city id → when its score was fetched
+    // Bumped each time opening a city writes its score, so a home batch started earlier can tell it's out of date.
+    private var openedWrites = 0L
+    private val openedWriteAt = mutableMapOf<Long, Long>()
+    private var outlookJob: Job? = null
     private val nearby = MutableStateFlow<NearbyState>(NearbyState.NotRequested)
     private var nearbyLoadedAt = 0L
 
@@ -55,8 +61,17 @@ class WeatherPlanViewModel(
         viewModelScope.launch {
             val recents = recentCitiesRepository.getRecent()
             _recentCities.value = recents
-            loadOutlooks(recents)
+            onHomeShown()
         }
+    }
+
+    /**
+     * The home screen is showing again (app resumed, or the search was cleared): refetch scores
+     * that failed or are over 30 minutes old. Old scores stay visible until the new ones arrive.
+     */
+    fun onHomeShown() {
+        if (outlookJob?.isActive == true) return
+        outlookJob = viewModelScope.launch { loadOutlooks(_recentCities.value) }
     }
 
     /** Called with the permission result, and on every resume (the user may have changed it in Settings). */
@@ -84,11 +99,21 @@ class WeatherPlanViewModel(
     }
 
     private suspend fun loadOutlooks(cities: List<CityLocation>) {
-        val missing = cities.filter { it.id !in outlooks.value }
-        if (missing.isEmpty()) return
-        val loaded = getPlaceOutlooks(missing)
+        // Only successes get a timestamp, so never-loaded and failed cities are always due.
+        val due = cities.filter { city -> outlookLoadedAt[city.id]?.let { now() - it >= OUTLOOK_MAX_AGE_MILLIS } ?: true }
+        if (due.isEmpty()) return
+        val startedAt = openedWrites
+        val loaded = getPlaceOutlooks(due)
+        // A city opened while this batch was in flight already has a newer score: keep that one.
+        val stillDue = due.filter { (openedWriteAt[it.id] ?: 0L) <= startedAt }
         val bestById = loaded.associate { it.city.id to it.best }
-        outlooks.update { current -> current + missing.associate { it.id to bestById[it.id] } }
+        loaded.filter { it.city in stillDue }.forEach { outlookLoadedAt[it.city.id] = now() }
+        outlooks.update { current -> current + stillDue.associate { it.id to bestById[it.id] } }
+    }
+
+    /** A city's forecast couldn't be used: its home row should say so, not keep "checking". Keeps an older score. */
+    private fun markOutlookFailed(city: CityLocation) {
+        outlooks.update { if (it[city.id] != null) it else it + (city.id to null) }
     }
 
     // Every load (search or forecast) goes through this one job, so starting a new
@@ -104,7 +129,7 @@ class WeatherPlanViewModel(
     fun onQueryChanged(query: String){
         currentJob?.cancel()
         if (query.trim().length < 2){
-            _uiState.value = WeatherPlanUiState.Idle
+            showHome()
             return
         }
         currentJob = viewModelScope.launch {
@@ -121,10 +146,15 @@ class WeatherPlanViewModel(
             .onFailure { _uiState.value = WeatherPlanUiState.Error(it.toMessageRes()) }
     }
 
+    private fun showHome() {
+        _uiState.value = WeatherPlanUiState.Idle
+        onHomeShown()
+    }
+
     fun onSearch(query: String) {
         currentJob?.cancel()
         if (query.isBlank()) {
-            _uiState.value = WeatherPlanUiState.Idle
+            showHome()
             return
         }
         currentJob = viewModelScope.launch {search(query)}
@@ -146,29 +176,45 @@ class WeatherPlanViewModel(
         currentJob = viewModelScope.launch { loadForecast(current.city) }
     }
 
+    /** Ranks the activities for one day; tapping the same day again (or passing null) goes back to the week. */
+    fun onDaySelected(date: String?) {
+        val current = _uiState.value as? WeatherPlanUiState.Rankings ?: return
+        val newDate = date?.takeIf { it != current.selectedDay?.day?.date }
+        _uiState.value = current.copy(selectedDay = dayPlan(current.days, newDate))
+    }
+
+    // The ranker averages over the days it's given, so one day in = that day's scores.
+    private fun dayPlan(days: List<WeatherData>, date: String?): DayPlan? =
+        days.find { it.date == date && it.isComplete }?.let { DayPlan(it, ActivityRanker.rank(listOf(it))) }
+
     private suspend fun loadForecast(city: CityLocation) {
         repository.getDailyForecast(city.latitude, city.longitude)
             .onSuccess { forecast ->
                 val days = forecast.days
                 _uiState.value = if (days.none { it.isComplete }) {
+                    markOutlookFailed(city)
                     WeatherPlanUiState.Error(R.string.error_no_forecast)   // nothing we can rank honestly
                 } else {
+                    // A refresh keeps the day picked *now* (it may have changed while loading), if the new forecast has it.
+                    val keptDate = (_uiState.value as? WeatherPlanUiState.Rankings)?.selectedDay?.day?.date
                     val rankings = ActivityRanker.rank(days)
                     // Reuse this result for the city's home-screen score instead of fetching again.
                     outlooks.update { it + (city.id to rankings.first()) }
+                    outlookLoadedAt[city.id] = now()
+                    openedWriteAt[city.id] = ++openedWrites
                     WeatherPlanUiState.Rankings(
                         city = city,
                         rankings = rankings,
                         days = days,
                         isOffline = forecast.isFromCache,
-                        savedAtMillis = forecast.cachedAtMillis
+                        savedAtMillis = forecast.cachedAtMillis,
+                        selectedDay = dayPlan(days, keptDate)
                     )
                 }
             }
             .onFailure { error ->
                 _uiState.value = WeatherPlanUiState.Error(error.toMessageRes())
-                // Don't leave the home row "checking" forever; keep an older score if there is one.
-                outlooks.update { if (city.id in it) it else it + (city.id to null) }
+                markOutlookFailed(city)
             }
     }
 
@@ -181,5 +227,6 @@ class WeatherPlanViewModel(
 
     private companion object {
         const val NEARBY_MAX_AGE_MILLIS = 30 * 60 * 1000L
+        const val OUTLOOK_MAX_AGE_MILLIS = 30 * 60 * 1000L
     }
 }
