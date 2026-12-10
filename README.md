@@ -140,7 +140,6 @@ The first version had a hard 15° cut-off for outdoor and `indoor = 100 − outd
 - The Maestro "Use current location" flow taps through the real permission dialog. Automatic re-taps are off for it, because the row turns into the Near you card in the same spot and a repeated tap would open the city. The flow also checks that granting location doesn't open a city by itself. It passed 25 runs in a row.
 - English only for now. All text is in string resources, so adding languages doesn't need code changes, and dates already follow the device locale.
 - No Baseline Profile yet. Measured on the release build on a Galaxy S23 FE (120 Hz): median frame 7 ms, about 5% janky frames, mostly the first frame of the results screen.
-- Backup rules are still the default template. That's acceptable for now because recent cities are the only user data.
 
 ## j. Production readiness
 
@@ -150,6 +149,7 @@ In place:
 - HTTP logging only in debug builds.
 - All API URLs are HTTPS.
 - Coarse location only, requested only when "Use current location" is tapped. If it was denied, the app opens Settings.
+- Backup rules keep only the recent cities list; the forecast cache is never backed up.
 - Typed errors with a retry button, a 48 h limit on cached data, the age of offline data shown on screen, and past days never shown as upcoming.
 
 Before a real release:
