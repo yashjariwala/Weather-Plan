@@ -2,6 +2,14 @@
 
 Search a city and the app ranks skiing, surfing, outdoor sightseeing and indoor sightseeing for the next 7 days, using the Open-Meteo forecast.
 
+<p>
+  <img src="docs/screenshots/home.png" width="260" alt="Home: Near you card and recent places with their best activity">
+  <img src="docs/screenshots/results.png" width="260" alt="Mumbai this week: today's weather, 7-day strip, indoor sightseeing as the best pick because of poor air quality">
+  <img src="docs/screenshots/day.png" width="260" alt="Mumbai with Saturday picked: surfing becomes the best pick for that day">
+</p>
+
+Home, a city's week, and the same city with one day picked. Live data, captured on an Android emulator.
+
 Sections follow the order in the brief: [overview](#a-overview), [platform](#b-platform-and-tooling), [architecture](#c-architecture), [build and run](#d-build-and-run), [tests](#e-tests), [API notes](#f-api-notes), [scoring](#g-scoring), [assumptions](#h-assumptions), [trade-offs](#i-trade-offs-and-omissions), [production readiness](#j-production-readiness), [cross-platform](#k-cross-platform), [AI usage](#l-ai-usage).
 
 ## a. Overview
