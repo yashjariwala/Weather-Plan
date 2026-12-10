@@ -1,0 +1,40 @@
+# Search → open a city → pick a day → back to the week → refresh → back to search.
+appId: com.weatherplan.app
+name: Search a city and plan its week
+---
+- launchApp:
+    clearState: true
+- tapOn: "Search a city"
+- inputText: "Zermatt"
+- extendedWaitUntil:            # 400 ms debounce + live geocoding
+    visible: ".*Switzerland.*"
+    timeout: 15000
+- tapOn: ".*Switzerland.*"
+- extendedWaitUntil:
+    visible: "Today"
+    timeout: 20000
+- assertVisible: "Zermatt"
+- assertVisible: ".* / .*°"        # today's high / low
+- assertVisible: "Tap a day for its weather and best activities"
+
+# Every 7-day window contains exactly one Saturday.
+- tapOn: "Sat"
+- assertVisible: "Showing.*"
+- assertNotVisible: "Today"        # the weather block now shows Saturday
+- scrollUntilVisible:
+    element: ".*Best on.*"
+- tapOn: "Whole week"
+- assertVisible: "Today"
+
+# System back with a day picked returns to the week first, not to search.
+- tapOn: "Sat"
+- back
+- assertVisible: "Today"
+
+- tapOn: "Refresh"
+- extendedWaitUntil:
+    visible: "Today"
+    timeout: 20000
+
+- tapOn: "Back to search"
+- assertVisible: ".*Switzerland.*"   # lands on the same search results

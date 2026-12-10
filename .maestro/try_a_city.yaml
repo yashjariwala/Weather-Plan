@@ -1,0 +1,21 @@
+# First launch: suggested city → results → home now lists it under "Your places".
+appId: com.weatherplan.app
+name: Open a suggested city
+---
+- launchApp:
+    clearState: true
+- assertVisible: "Weather Plan"
+- assertVisible: "Try a city"
+- assertVisible: "Delhi"
+- assertVisible: "Bengaluru"
+- assertVisible: "Chennai"
+- tapOn: "Mumbai"
+- extendedWaitUntil:
+    visible: "Today"
+    timeout: 20000
+- assertVisible: "Other activities"
+- scrollUntilVisible:
+    element: "4\\..*"           # the last-ranked activity row
+- back
+- assertVisible: "Your places this week"
+- assertVisible: "Mumbai"
