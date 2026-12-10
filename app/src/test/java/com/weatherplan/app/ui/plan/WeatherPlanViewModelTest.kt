@@ -519,4 +519,17 @@ class WeatherPlanViewModelTest {
 
         assertEquals("2026-12-11", (viewModel.uiState.value as WeatherPlanUiState.Rankings).selectedDay?.day?.date)
     }
+
+    @Test
+    fun `a home score from the offline cache says so and is retried next time home shows`() = runTest {
+        recentCities.saved.add(zermatt)
+        repository.forecastResult = Result.success(listOf(sunny))
+        repository.forecastFromCache = true                     // offline: the repository fell back to its cache
+        val vm = WeatherPlanViewModel(repository, recentCities, location)
+        assertEquals(SAVED_AT, vm.home.value.places.single().savedAtMillis)
+
+        repository.forecastFromCache = false                    // back online, well within 30 minutes
+        vm.onHomeShown()
+        assertEquals(null, vm.home.value.places.single().savedAtMillis)
+    }
 }

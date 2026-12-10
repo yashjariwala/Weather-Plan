@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.weatherplan.app.R
 import com.weatherplan.app.domain.model.CityLocation
+import com.weatherplan.app.domain.model.PlaceOutlook
 import com.weatherplan.app.domain.model.DataError
 import com.weatherplan.app.domain.model.WeatherData
 import com.weatherplan.app.domain.ranking.ActivityRanker
@@ -39,7 +40,7 @@ class WeatherPlanViewModel(
     val recentCities: StateFlow<List<CityLocation>> = _recentCities.asStateFlow()
 
     // Best activity per city id as forecasts arrive. A null value means "tried and failed"; no key means still loading.
-    private val outlooks = MutableStateFlow<Map<Long, ActivityRanking?>>(emptyMap())
+    private val outlooks = MutableStateFlow<Map<Long, PlaceOutlook?>>(emptyMap())
     private val outlookLoadedAt = mutableMapOf<Long, Long>()   // city id → when its score was fetched
     // Bumped each time opening a city writes its score, so a home batch started earlier can tell it's out of date.
     private var openedWrites = 0L
@@ -52,7 +53,10 @@ class WeatherPlanViewModel(
     val home: StateFlow<HomeState> = combine(_recentCities, outlooks, nearby) { recents, scores, near ->
         HomeState(
             // Stable sort: scored places by score, then not-yet-scored ones in recency order.
-            places = recents.map { PlaceItem(it, scores[it.id], loading = it.id !in scores) }.sortedByDescending { it.best?.score ?: -1 },
+            places = recents.map { city ->
+                val outlook = scores[city.id]
+                PlaceItem(city, outlook?.best, loading = city.id !in scores, savedAtMillis = outlook?.savedAtMillis)
+            }.sortedByDescending { it.best?.score ?: -1 },
             nearby = near
         )
     }.stateIn(viewModelScope, SharingStarted.Eagerly, HomeState())
@@ -93,22 +97,22 @@ class WeatherPlanViewModel(
         viewModelScope.launch {
             val city = locationProvider.currentCity()
             val outlook = city?.let { getPlaceOutlooks(listOf(it)).firstOrNull() }
-            nearby.value = outlook?.let { NearbyState.Ready(it.city, it.best, it.today) } ?: NearbyState.Unavailable
+            nearby.value = outlook?.let { NearbyState.Ready(it.city, it.best, it.today, it.savedAtMillis) } ?: NearbyState.Unavailable
             nearbyLoadedAt = now()
         }
     }
 
     private suspend fun loadOutlooks(cities: List<CityLocation>) {
-        // Only successes get a timestamp, so never-loaded and failed cities are always due.
+        // Only fresh successes get a timestamp, so never-loaded, failed and offline-copy cities are always due.
         val due = cities.filter { city -> outlookLoadedAt[city.id]?.let { now() - it >= OUTLOOK_MAX_AGE_MILLIS } ?: true }
         if (due.isEmpty()) return
         val startedAt = openedWrites
         val loaded = getPlaceOutlooks(due)
         // A city opened while this batch was in flight already has a newer score: keep that one.
         val stillDue = due.filter { (openedWriteAt[it.id] ?: 0L) <= startedAt }
-        val bestById = loaded.associate { it.city.id to it.best }
-        loaded.filter { it.city in stillDue }.forEach { outlookLoadedAt[it.city.id] = now() }
-        outlooks.update { current -> current + stillDue.associate { it.id to bestById[it.id] } }
+        val byId = loaded.associateBy { it.city.id }
+        loaded.filter { it.city in stillDue && it.savedAtMillis == null }.forEach { outlookLoadedAt[it.city.id] = now() }
+        outlooks.update { current -> current + stillDue.associate { it.id to byId[it.id] } }
     }
 
     /** A city's forecast couldn't be used: its home row should say so, not keep "checking". Keeps an older score. */
@@ -199,8 +203,8 @@ class WeatherPlanViewModel(
                     val keptDate = (_uiState.value as? WeatherPlanUiState.Rankings)?.selectedDay?.day?.date
                     val rankings = ActivityRanker.rank(days)
                     // Reuse this result for the city's home-screen score instead of fetching again.
-                    outlooks.update { it + (city.id to rankings.first()) }
-                    outlookLoadedAt[city.id] = now()
+                    outlooks.update { it + (city.id to PlaceOutlook(city, rankings.first(), savedAtMillis = forecast.cachedAtMillis)) }
+                    if (!forecast.isFromCache) outlookLoadedAt[city.id] = now()
                     openedWriteAt[city.id] = ++openedWrites
                     WeatherPlanUiState.Rankings(
                         city = city,

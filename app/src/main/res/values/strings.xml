@@ -7,6 +7,8 @@
     <string name="search_hint">Find activities for your next 7 days</string>
     <string name="your_places">Your places this week</string>
     <string name="place_loading">Checking forecast…</string>
+    <string name="place_saved">%1$s · offline, saved %2$s</string>
+    <string name="near_you_saved">Offline · saved %1$s</string>
     <string name="place_unavailable">Forecast unavailable</string>
     <string name="place_summary">%1$s · %2$s</string>
     <string name="near_you_city">Near you · %1$s</string>

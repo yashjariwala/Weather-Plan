@@ -66,7 +66,9 @@ class AndroidLocationProvider(private val context: Context) : LocationProvider {
                     manager, provider, signal, ContextCompat.getMainExecutor(context)
                 ) { location -> continuation.resume(location) }
             }
-        } ?: newest   // no fresh fix in time: an older one still beats nothing
+        } ?: newest?.takeIf { isUsableFallback(it.time, System.currentTimeMillis()) }
+        // No fresh fix in time: a fix from the last couple of hours is still the right city;
+        // anything older and the user may have travelled, so show "Couldn't find your location".
     }
 
     @Suppress("DEPRECATION") // the async API is Android 13+ only; this runs on Dispatchers.IO
@@ -83,5 +85,11 @@ class AndroidLocationProvider(private val context: Context) : LocationProvider {
 
         /** Older than this, the user may have travelled: ask for a fresh fix. */
         private const val MAX_FIX_AGE_MILLIS = 30 * 60 * 1000L
+
+        /** If a fresh fix times out, an older one is used only up to this age. */
+        internal const val MAX_FALLBACK_AGE_MILLIS = 2 * 60 * 60 * 1000L
+
+        internal fun isUsableFallback(fixTimeMillis: Long, nowMillis: Long) =
+            nowMillis - fixTimeMillis <= MAX_FALLBACK_AGE_MILLIS
     }
 }

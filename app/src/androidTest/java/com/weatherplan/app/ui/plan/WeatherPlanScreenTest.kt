@@ -323,6 +323,25 @@ class WeatherPlanScreenTest {
         composeRule.onNodeWithText("42").assertExists()                  // shown once: the card has no weather numbers
     }
 
+    @Test
+    fun anOfflineHomeScoreSaysHowOldItIs() {
+        composeRule.setContent {
+            WeatherPlanScreen(
+                state = WeatherPlanUiState.Idle,
+                onSearch = {}, onQueryChanged = {}, onCitySelected = {}, onRetry = {},
+                home = HomeState(
+                    places = listOf(
+                        PlaceItem(
+                            mumbai, ActivityRanking(Activity.OUTDOOR_SIGHTSEEING, 71, "2026-12-13"),
+                            savedAtMillis = System.currentTimeMillis() - 3 * 60 * 60 * 1000L
+                        )
+                    )
+                )
+            )
+        }
+        composeRule.onNodeWithText("offline, saved 3 hours ago", substring = true).assertExists()
+    }
+
     private fun string(id: Int) =
         InstrumentationRegistry.getInstrumentation().targetContext.getString(id)
 

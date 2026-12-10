@@ -18,6 +18,7 @@ import com.weatherplan.app.domain.model.WeatherData
 import com.weatherplan.app.domain.repository.WeatherRepository
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.SerializationException
 import retrofit2.HttpException
 import java.io.IOException
@@ -64,30 +65,37 @@ class WeatherRepositoryImpl(
                 val air = async { orNull { airQualityApi.getHourlyAirQuality(latitude = latitude, longitude = longitude, timezone = timeZone) } }
                 ForecastBundle(weather.await(), waves.await(), air.await())
             }
+            val days = bundle.toDays()
+            if (days.none { it.isComplete }) {
+                // A reply with nothing we can rank must not replace a good saved forecast.
+                return Result.success(cachedForecast(latitude, longitude) ?: Forecast(days))
+            }
             forecastCache.save(latitude, longitude, bundle.copy(savedAtMillis = now()))   // waves and air quality too
-            Result.success(Forecast(bundle.toDays()))
+            Result.success(Forecast(days))
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            // Offline or API down: fall back to the last saved forecast for this place if it
-            // is recent enough, keeping only today and later so old days never show as upcoming.
-            val cached = forecastCache.load(latitude, longitude)
-                ?.takeIf { now() - it.savedAtMillis <= MAX_CACHE_AGE_MILLIS }
-            val cachedDays = cached?.let { bundle ->
-                bundle.toDays()
-            }
-            if (cached != null && !cachedDays.isNullOrEmpty()) {
-                Result.success(Forecast(cachedDays, cachedAtMillis = cached.savedAtMillis))
-            } else {
-                Result.failure(e.toDataError())
-            }
+            cachedForecast(latitude, longitude)?.let { Result.success(it) } ?: Result.failure(e.toDataError())
         }
+    }
 
+    /**
+     * The last saved forecast for this place if it is recent enough, keeping only today and
+     * later so old days never show as upcoming.
+     */
+    private suspend fun cachedForecast(latitude: Double, longitude: Double): Forecast? {
+        val cached = forecastCache.load(latitude, longitude)
+            ?.takeIf { now() - it.savedAtMillis <= MAX_CACHE_AGE_MILLIS } ?: return null
+        val days = cached.toDays()
+        return if (days.isEmpty()) null else Forecast(days, cachedAtMillis = cached.savedAtMillis)
     }
 
     private companion object {
         /** Older forecasts are too unreliable to show, even offline. */
         const val MAX_CACHE_AGE_MILLIS = 48L * 60 * 60 * 1000
+
+        /** A slow wave or air-quality API shouldn't hold up the forecast for longer than this. */
+        const val OPTIONAL_TIMEOUT_MILLIS = 3_000L
     }
 
     /**
@@ -102,10 +110,13 @@ class WeatherRepositoryImpl(
             .withAirQuality(airQuality)
     }
 
-    /** For optional data: a failure becomes `null` instead of failing the whole forecast. */
+    /**
+     * For optional data: a failure, or no answer within [OPTIONAL_TIMEOUT_MILLIS], becomes `null`
+     * instead of failing or holding up the whole forecast.
+     */
     private suspend fun <T> orNull(call: suspend () -> T): T? =
         try {
-            call()
+            withTimeoutOrNull(OPTIONAL_TIMEOUT_MILLIS) { call() }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

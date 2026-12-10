@@ -14,6 +14,7 @@ import com.weatherplan.app.data.remote.dto.GeoLocationResponseDto
 import com.weatherplan.app.data.remote.dto.MarineDailyDto
 import com.weatherplan.app.data.remote.dto.MarineResponseDto
 import com.weatherplan.app.domain.model.DataError
+import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
@@ -64,6 +65,7 @@ private class FakeForecastApi : ForecastApi {
 private class FakeMarineApi : MarineApi {
     var response = MarineResponseDto()
     var error: Exception? = null
+    var delayMillis = 0L
 
     override suspend fun getDailyWaves(
         latitude: Double,
@@ -72,6 +74,7 @@ private class FakeMarineApi : MarineApi {
         timezone: String,
         forecastDays: Int
     ): MarineResponseDto {
+        kotlinx.coroutines.delay(delayMillis)
         error?.let { throw it }
         return response
     }
@@ -118,7 +121,12 @@ class WeatherRepositoryImplTest {
         latitude = 46.02,
         longitude = 7.75,
         timezone = "UTC",
-        daily = DailyForecastDto(time = dates.toList(), temperatureMax = dates.map { -3.0 })
+        daily = DailyForecastDto(
+            time = dates.toList(),
+            temperatureMax = dates.map { -3.0 },
+            precipitationSum = dates.map { 0.0 },
+            windSpeedMax = dates.map { 10.0 }
+        )
     )
 
     @Test
@@ -231,6 +239,29 @@ class WeatherRepositoryImplTest {
 
         assertEquals(1, days.size)
         assertEquals(null, days.single().waveHeightMax)
+    }
+
+    @Test
+    fun `a reply without usable days doesn't replace the saved forecast`() = runTest {
+        forecastApi.response = forecastFor("2026-12-10")
+        repository.getDailyForecast(46.02, 7.75)          // good forecast saved
+
+        forecastApi.response = forecastFor().copy(daily = null)   // valid JSON, no daily data
+        val forecast = repository.getDailyForecast(46.02, 7.75).getOrThrow()
+
+        assertEquals("2026-12-10", forecast.days.single().date)
+        assertTrue(forecast.isFromCache)
+    }
+
+    @Test
+    fun `a slow marine API doesn't hold up the forecast`() = runTest {
+        forecastApi.response = forecastFor("2026-12-10")
+        marineApi.delayMillis = 60_000                  // hangs for a minute (virtual time)
+
+        val days = repository.getDailyForecast(46.02, 7.75).getOrThrow().days
+
+        assertEquals(null, days.single().waveHeightMax)
+        assertTrue("waited ${currentTime} ms", currentTime <= 3_000)
     }
 
     @Test

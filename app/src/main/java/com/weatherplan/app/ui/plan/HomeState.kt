@@ -11,7 +11,12 @@ data class HomeState(
 )
 
 /** A recent city and its best activity this week; [best] is null while [loading] or if the forecast failed. */
-data class PlaceItem(val city: CityLocation, val best: ActivityRanking? = null, val loading: Boolean = false)
+data class PlaceItem(
+    val city: CityLocation,
+    val best: ActivityRanking? = null,
+    val loading: Boolean = false,
+    val savedAtMillis: Long? = null   // non-null: the score is from an offline copy saved then
+)
 
 sealed interface NearbyState {
     /** Permission not granted yet: offer "Use my location". */
@@ -19,7 +24,12 @@ sealed interface NearbyState {
     /** The user said no: only the system settings can change that now. */
     data object Denied : NearbyState
     data object Loading : NearbyState
-    data class Ready(val city: CityLocation, val best: ActivityRanking, val today: WeatherData? = null) : NearbyState
+    data class Ready(
+        val city: CityLocation,
+        val best: ActivityRanking,
+        val today: WeatherData? = null,
+        val savedAtMillis: Long? = null   // non-null: offline copy
+    ) : NearbyState
     /** Permission granted, but no location fix or no forecast. */
     data object Unavailable : NearbyState
 }

@@ -29,10 +29,15 @@ class GetPlaceOutlooks(
     }
 
     private suspend fun outlookFor(city: CityLocation): PlaceOutlook? {
-        val days = repository.getDailyForecast(city.latitude, city.longitude).getOrNull()?.days
-            ?: return null
+        val forecast = repository.getDailyForecast(city.latitude, city.longitude).getOrNull() ?: return null
+        val days = forecast.days
         if (days.none { it.isComplete }) return null
         // Same ranking as the results screen, so both screens always agree.
-        return PlaceOutlook(city, ActivityRanker.rank(days).first(), today = days.firstOrNull { it.isComplete })
+        return PlaceOutlook(
+            city,
+            ActivityRanker.rank(days).first(),
+            today = days.firstOrNull { it.isComplete },
+            savedAtMillis = forecast.cachedAtMillis
+        )
     }
 }

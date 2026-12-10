@@ -89,4 +89,14 @@ class GetPlaceOutlooksTest {
         assertEquals(3, repository.maxInFlight)
         assertTrue(testScheduler.currentTime < 10 * 100)   // faster than one at a time
     }
+
+    @Test
+    fun `an outlook from the offline cache keeps when it was saved`() = runTest {
+        val cached = object : WeatherRepository {
+            override suspend fun searchCities(query: String) = Result.success(emptyList<CityLocation>())
+            override suspend fun getDailyForecast(latitude: Double, longitude: Double, timeZone: String) =
+                Result.success(Forecast(listOf(sunnyDay()), cachedAtMillis = 1_234L))
+        }
+        assertEquals(1_234L, GetPlaceOutlooks(cached)(listOf(city(1))).single().savedAtMillis)
+    }
 }

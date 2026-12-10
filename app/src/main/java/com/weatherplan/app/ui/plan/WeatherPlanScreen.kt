@@ -400,6 +400,13 @@ private fun NearbyCard(ready: NearbyState.Ready, onClick: () -> Unit) {
                 Spacer(Modifier.width(6.dp))
                 Text(stringResource(R.string.near_you_city, ready.city.name), style = MaterialTheme.typography.labelLarge, color = accent)
             }
+            ready.savedAtMillis?.let {
+                Text(
+                    stringResource(R.string.near_you_saved, DateUtils.getRelativeTimeSpanString(it)),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = muted
+                )
+            }
             ready.today?.let { today ->
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
                     Text(
@@ -447,8 +454,11 @@ private fun PlaceRow(place: PlaceItem, isBest: Boolean, onClick: () -> Unit) {
         icon = place.best?.activity?.icon() ?: Icons.Rounded.Place,
         iconTint = MaterialTheme.colorScheme.onSurfaceVariant,
         title = place.city.name,
-        subtitle = place.best?.let { placeSummary(it) }
-            ?: stringResource(if (place.loading) R.string.place_loading else R.string.place_unavailable),
+        subtitle = place.best?.let { best ->
+            val summary = placeSummary(best)
+            // An offline copy says how old it is, so it isn't mistaken for a fresh score.
+            place.savedAtMillis?.let { stringResource(R.string.place_saved, summary, DateUtils.getRelativeTimeSpanString(it)) } ?: summary
+        } ?: stringResource(if (place.loading) R.string.place_loading else R.string.place_unavailable),
         onClick = onClick
     ) {
         place.best?.let { ScoreText(it.score, if (isBest) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurface) }
