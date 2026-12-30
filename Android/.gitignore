@@ -1,0 +1,24 @@
+# Gradle / build output
+.gradle
+/build
+/captures
+.externalNativeBuild
+.cxx
+.kotlin
+*.iml
+
+# Machine-specific
+local.properties
+
+# macOS
+.DS_Store
+
+# Android Studio: ignore everything in .idea except shared project settings
+/.idea/*
+!/.idea/.gitignore
+!/.idea/AndroidProjectSystem.xml
+!/.idea/compiler.xml
+!/.idea/gradle.xml
+!/.idea/misc.xml
+!/.idea/runConfigurations.xml
+!/.idea/vcs.xml

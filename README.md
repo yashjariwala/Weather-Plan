@@ -71,7 +71,7 @@ No API key needed.
 
 ```bash
 git clone https://github.com/yashjariwala/Weather-Plan.git
-cd Weather-Plan
+cd Weather-Plan/Android
 ./gradlew installDebug
 ```
 

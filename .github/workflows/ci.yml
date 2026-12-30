@@ -5,6 +5,10 @@ on:
     branches: [ main ]
   pull_request:
 
+defaults:
+  run:
+    working-directory: Android
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -58,4 +62,5 @@ jobs:
           api-level: 34
           target: google_apis
           arch: x86_64
+          working-directory: Android
           script: scripts/release-launch-check.sh
